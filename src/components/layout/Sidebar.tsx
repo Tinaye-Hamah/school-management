@@ -1,5 +1,6 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
 import {
   LayoutDashboard,
   Users,
@@ -28,8 +29,6 @@ const superuserLinks = [
   { href: "/superuser", label: "Dashboard", icon: LayoutDashboard },
   { href: "/superuser/schools", label: "Schools", icon: Building2 },
   { href: "/superuser/subscriptions", label: "Subscriptions", icon: CreditCard },
-  { href: "/superuser/access", label: "Access Control", icon: Shield },
-  { href: "/superuser/settings", label: "Settings", icon: Settings },
 ];
 
 const adminLinks = [
@@ -39,8 +38,6 @@ const adminLinks = [
   { href: "/admin/classes", label: "Classes", icon: BookOpen },
   { href: "/admin/finances", label: "Finances", icon: DollarSign },
   { href: "/admin/communication", label: "Communication", icon: MessageSquare },
-  { href: "/admin/reports", label: "Reports", icon: FileText },
-  { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
 const teacherLinks = [
@@ -48,9 +45,6 @@ const teacherLinks = [
   { href: "/teacher/classes", label: "My Classes", icon: BookOpen },
   { href: "/teacher/register", label: "Attendance", icon: ClipboardList },
   { href: "/teacher/schemes", label: "Scheme Books", icon: FileText },
-  { href: "/teacher/timetable", label: "Timetable", icon: Calendar },
-  { href: "/teacher/announcements", label: "Announcements", icon: Bell },
-  { href: "/teacher/settings", label: "Settings", icon: Settings },
 ];
 
 const roleConfig = {
@@ -73,7 +67,14 @@ const roleConfig = {
 
 export function Sidebar({ role, schoolName }: SidebarProps) {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { signOut } = useAuth();
   const config = roleConfig[role];
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/");
+  };
 
   return (
     <aside className="fixed left-0 top-0 z-40 h-screen w-64 bg-sidebar">
@@ -115,13 +116,13 @@ export function Sidebar({ role, schoolName }: SidebarProps) {
 
         {/* Footer */}
         <div className="border-t border-sidebar-border p-4">
-          <Link
-            to="/"
-            className="nav-link text-destructive hover:text-destructive hover:bg-destructive/10"
+          <button
+            onClick={handleSignOut}
+            className="nav-link w-full text-destructive hover:text-destructive hover:bg-destructive/10"
           >
             <LogOut className="h-5 w-5" />
             <span>Sign Out</span>
-          </Link>
+          </button>
         </div>
       </div>
     </aside>
