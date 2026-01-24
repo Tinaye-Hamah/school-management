@@ -73,8 +73,6 @@ export default function AdminTeachers() {
     }
     
     setTeachers((data as Teacher[]) || []);
-    }
-    
     setLoading(false);
   };
 
