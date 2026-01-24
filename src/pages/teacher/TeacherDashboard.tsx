@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
@@ -11,93 +13,292 @@ import {
   Clock,
   CheckSquare,
   FileText,
-  Calendar,
-  Bell,
+  Loader2,
 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 
-const stats = [
-  {
-    title: "My Classes",
-    value: "4",
-    icon: <BookOpen className="h-6 w-6" />,
-    variant: "primary" as const,
-  },
-  {
-    title: "Total Students",
-    value: "142",
-    icon: <Users className="h-6 w-6" />,
-    variant: "secondary" as const,
-  },
-  {
-    title: "Today's Attendance",
-    value: "94%",
-    icon: <ClipboardCheck className="h-6 w-6" />,
-    variant: "default" as const,
-  },
-  {
-    title: "Pending Tasks",
-    value: "7",
-    icon: <Clock className="h-6 w-6" />,
-    variant: "default" as const,
-  },
-];
+interface DashboardStats {
+  myClasses: number;
+  totalStudents: number;
+  todayAttendance: string;
+  pendingTasks: number;
+}
 
-const todayClasses = [
-  { time: "08:00", class: "Grade 7A", subject: "Mathematics", room: "Room 12" },
-  { time: "09:30", class: "Grade 8B", subject: "Mathematics", room: "Room 15" },
-  { time: "11:00", class: "Grade 6A", subject: "Mathematics", room: "Room 8" },
-  { time: "14:00", class: "Grade 9A", subject: "Mathematics", room: "Room 20" },
-];
+interface Activity {
+  id: string;
+  title: string;
+  description: string;
+  time: string;
+  type: "success" | "info" | "warning" | "error";
+}
 
-const activities = [
-  {
-    id: "1",
-    title: "Attendance marked",
-    description: "Grade 7A - 32/35 present",
-    time: "1 hour ago",
-    type: "success" as const,
-  },
-  {
-    id: "2",
-    title: "Scheme updated",
-    description: "Week 15 plan added for Grade 8B",
-    time: "Yesterday",
-    type: "info" as const,
-  },
-  {
-    id: "3",
-    title: "Assessment due",
-    description: "Grade 9A mid-term grades pending",
-    time: "In 2 days",
-    type: "warning" as const,
-  },
-];
-
-const quickActions = [
-  { id: "1", label: "Mark Attendance", icon: <CheckSquare />, variant: "primary" as const },
-  { id: "2", label: "Update Scheme", icon: <FileText /> },
-  { id: "3", label: "View Timetable", icon: <Calendar /> },
-  { id: "4", label: "Announcements", icon: <Bell /> },
-];
+interface ClassSchedule {
+  id: string;
+  time: string;
+  class: string;
+  subject: string;
+  room: string;
+}
 
 export default function TeacherDashboard() {
+  const navigate = useNavigate();
+  const { user, schoolId } = useAuth();
+  const [stats, setStats] = useState<DashboardStats>({
+    myClasses: 0,
+    totalStudents: 0,
+    todayAttendance: "0%",
+    pendingTasks: 0,
+  });
+  const [activities, setActivities] = useState<Activity[]>([]);
+  const [todayClasses, setTodayClasses] = useState<ClassSchedule[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [userName, setUserName] = useState("Teacher");
+  const [schoolName, setSchoolName] = useState("Your School");
+
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      if (!user || !schoolId) {
+        setLoading(false);
+        return;
+      }
+      
+      setLoading(true);
+
+      // Fetch user profile
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("user_id", user.id)
+        .single();
+
+      if (profile) {
+        setUserName(profile.full_name);
+      }
+
+      // Fetch school name
+      const { data: school } = await supabase
+        .from("schools")
+        .select("name")
+        .eq("id", schoolId)
+        .single();
+
+      if (school) {
+        setSchoolName(school.name);
+      }
+
+      // Fetch classes assigned to this teacher
+      const { data: classes, count: classesCount } = await supabase
+        .from("classes")
+        .select("id, name, grade_level", { count: "exact" })
+        .eq("teacher_id", user.id);
+
+      // Calculate total students in teacher's classes
+      let totalStudents = 0;
+      if (classes && classes.length > 0) {
+        const classIds = classes.map(c => c.id);
+        const { count: studentsCount } = await supabase
+          .from("students")
+          .select("*", { count: "exact", head: true })
+          .in("class_id", classIds);
+        totalStudents = studentsCount || 0;
+      }
+
+      // Calculate today's attendance rate
+      const today = new Date().toISOString().split('T')[0];
+      let attendanceRate = "N/A";
+      
+      if (classes && classes.length > 0) {
+        const classIds = classes.map(c => c.id);
+        const { data: attendance } = await supabase
+          .from("attendance")
+          .select("status")
+          .in("class_id", classIds)
+          .eq("date", today);
+
+        if (attendance && attendance.length > 0) {
+          const present = attendance.filter(a => a.status === "present" || a.status === "late").length;
+          attendanceRate = `${Math.round((present / attendance.length) * 100)}%`;
+        }
+      }
+
+      // Count pending scheme books (weeks without entries)
+      const { count: schemeCount } = await supabase
+        .from("scheme_books")
+        .select("*", { count: "exact", head: true })
+        .eq("teacher_id", user.id);
+
+      setStats({
+        myClasses: classesCount || 0,
+        totalStudents,
+        todayAttendance: attendanceRate,
+        pendingTasks: Math.max(0, (classesCount || 0) - (schemeCount || 0)),
+      });
+
+      // Fetch today's timetable
+      const dayOfWeek = new Date().getDay();
+      const { data: timetable } = await supabase
+        .from("timetable")
+        .select("id, subject, start_time, room, class_id")
+        .eq("teacher_id", user.id)
+        .eq("day_of_week", dayOfWeek)
+        .order("start_time");
+
+      if (timetable && timetable.length > 0) {
+        // Get class names
+        const classIds = timetable.map(t => t.class_id);
+        const { data: classData } = await supabase
+          .from("classes")
+          .select("id, name, grade_level")
+          .in("id", classIds);
+
+        const classMap = new Map(classData?.map(c => [c.id, c]) || []);
+
+        const scheduleItems: ClassSchedule[] = timetable.map((t) => {
+          const classInfo = classMap.get(t.class_id);
+          return {
+            id: t.id,
+            time: t.start_time.slice(0, 5),
+            class: classInfo ? `${classInfo.grade_level} ${classInfo.name}` : "Unknown",
+            subject: t.subject,
+            room: t.room || "TBA",
+          };
+        });
+
+        setTodayClasses(scheduleItems);
+      }
+
+      // Recent activity from attendance and schemes
+      const activityItems: Activity[] = [];
+
+      const { data: recentAttendance } = await supabase
+        .from("attendance")
+        .select("id, date, class_id, created_at")
+        .eq("marked_by", user.id)
+        .order("created_at", { ascending: false })
+        .limit(3);
+
+      if (recentAttendance) {
+        recentAttendance.forEach((att) => {
+          activityItems.push({
+            id: att.id,
+            title: "Attendance marked",
+            description: `Date: ${att.date}`,
+            time: formatTimeAgo(new Date(att.created_at)),
+            type: "success",
+          });
+        });
+      }
+
+      const { data: recentSchemes } = await supabase
+        .from("scheme_books")
+        .select("id, topic, week_number, created_at")
+        .eq("teacher_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(2);
+
+      if (recentSchemes) {
+        recentSchemes.forEach((scheme) => {
+          activityItems.push({
+            id: scheme.id,
+            title: "Scheme updated",
+            description: `Week ${scheme.week_number}: ${scheme.topic}`,
+            time: formatTimeAgo(new Date(scheme.created_at)),
+            type: "info",
+          });
+        });
+      }
+
+      setActivities(activityItems.slice(0, 4));
+      setLoading(false);
+    };
+
+    fetchDashboardData();
+  }, [user, schoolId]);
+
+  const formatTimeAgo = (date: Date) => {
+    const seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000);
+    if (seconds < 60) return "Just now";
+    if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+    if (seconds < 86400) return `${Math.floor(seconds / 3600)} hours ago`;
+    return `${Math.floor(seconds / 86400)} days ago`;
+  };
+
+  const quickActions = [
+    { 
+      id: "1", 
+      label: "Mark Attendance", 
+      icon: <CheckSquare />, 
+      variant: "primary" as const,
+      onClick: () => navigate("/teacher/register"),
+    },
+    { 
+      id: "2", 
+      label: "Update Scheme", 
+      icon: <FileText />,
+      onClick: () => navigate("/teacher/schemes"),
+    },
+    { 
+      id: "3", 
+      label: "My Classes", 
+      icon: <BookOpen />,
+      onClick: () => navigate("/teacher/classes"),
+    },
+    { 
+      id: "4", 
+      label: "View Students", 
+      icon: <Users />,
+      onClick: () => navigate("/teacher/classes"),
+    },
+  ];
+
+  const statCards = [
+    {
+      title: "My Classes",
+      value: loading ? "..." : stats.myClasses.toString(),
+      icon: <BookOpen className="h-6 w-6" />,
+      variant: "primary" as const,
+    },
+    {
+      title: "Total Students",
+      value: loading ? "..." : stats.totalStudents.toString(),
+      icon: <Users className="h-6 w-6" />,
+      variant: "secondary" as const,
+    },
+    {
+      title: "Today's Attendance",
+      value: loading ? "..." : stats.todayAttendance,
+      icon: <ClipboardCheck className="h-6 w-6" />,
+      variant: "default" as const,
+    },
+    {
+      title: "Pending Tasks",
+      value: loading ? "..." : stats.pendingTasks.toString(),
+      icon: <Clock className="h-6 w-6" />,
+      variant: "default" as const,
+    },
+  ];
+
   return (
     <DashboardLayout
       role="teacher"
-      schoolName="Riverside Primary School"
-      userName="Mr. Banda"
+      schoolName={schoolName}
+      userName={userName}
     >
       <div className="space-y-6">
         <div>
-          <h1 className="font-display text-3xl font-bold">Good morning, Mr. Banda!</h1>
+          <h1 className="font-display text-3xl font-bold">Good morning, {userName}!</h1>
           <p className="text-muted-foreground mt-1">
-            You have 4 classes scheduled for today.
+            {todayClasses.length > 0 
+              ? `You have ${todayClasses.length} class${todayClasses.length > 1 ? 'es' : ''} scheduled for today.`
+              : "No classes scheduled for today."
+            }
           </p>
         </div>
 
         {/* Stats Grid */}
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {stats.map((stat) => (
+          {statCards.map((stat) => (
             <StatCard key={stat.title} {...stat} />
           ))}
         </div>
@@ -111,38 +312,55 @@ export default function TeacherDashboard() {
                 <CardTitle className="font-display">Today's Schedule</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  {todayClasses.map((item, index) => (
-                    <div
-                      key={index}
-                      className="flex items-center justify-between p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="text-center">
-                          <span className="text-lg font-bold text-primary">
-                            {item.time}
-                          </span>
+                {loading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                  </div>
+                ) : todayClasses.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <BookOpen className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                    <p>No classes scheduled for today</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {todayClasses.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors"
+                      >
+                        <div className="flex items-center gap-4">
+                          <div className="text-center">
+                            <span className="text-lg font-bold text-primary">
+                              {item.time}
+                            </span>
+                          </div>
+                          <div>
+                            <p className="font-medium">{item.class}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {item.subject} • {item.room}
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="font-medium">{item.class}</p>
-                          <p className="text-sm text-muted-foreground">
-                            {item.subject} • {item.room}
-                          </p>
-                        </div>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => navigate("/teacher/register")}
+                        >
+                          Mark Attendance
+                        </Button>
                       </div>
-                      <Button variant="outline" size="sm">
-                        Mark Attendance
-                      </Button>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>
 
           <div className="space-y-6">
             <QuickActions actions={quickActions} />
-            <RecentActivity activities={activities} />
+            {!loading && activities.length > 0 && (
+              <RecentActivity activities={activities} />
+            )}
           </div>
         </div>
       </div>
