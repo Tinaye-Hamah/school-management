@@ -3,12 +3,32 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { AuthProvider } from "@/hooks/useAuth";
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+
+// Public pages
 import Landing from "./pages/Landing";
 import Auth from "./pages/Auth";
-import SuperuserDashboard from "./pages/superuser/SuperuserDashboard";
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import TeacherDashboard from "./pages/teacher/TeacherDashboard";
 import NotFound from "./pages/NotFound";
+
+// Superuser pages
+import SuperuserDashboard from "./pages/superuser/SuperuserDashboard";
+import SuperuserSchools from "./pages/superuser/SuperuserSchools";
+import SuperuserSubscriptions from "./pages/superuser/SuperuserSubscriptions";
+
+// Admin pages
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminStudents from "./pages/admin/AdminStudents";
+import AdminTeachers from "./pages/admin/AdminTeachers";
+import AdminClasses from "./pages/admin/AdminClasses";
+import AdminFinances from "./pages/admin/AdminFinances";
+import AdminCommunication from "./pages/admin/AdminCommunication";
+
+// Teacher pages
+import TeacherDashboard from "./pages/teacher/TeacherDashboard";
+import TeacherClasses from "./pages/teacher/TeacherClasses";
+import TeacherAttendance from "./pages/teacher/TeacherAttendance";
+import TeacherSchemes from "./pages/teacher/TeacherSchemes";
 
 const queryClient = new QueryClient();
 
@@ -18,22 +38,126 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route path="/auth" element={<Auth />} />
-          
-          {/* Superuser Routes */}
-          <Route path="/superuser" element={<SuperuserDashboard />} />
-          
-          {/* Admin Routes */}
-          <Route path="/admin" element={<AdminDashboard />} />
-          
-          {/* Teacher Routes */}
-          <Route path="/teacher" element={<TeacherDashboard />} />
-          
-          {/* Catch-all */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <AuthProvider>
+          <Routes>
+            {/* Public routes */}
+            <Route path="/" element={<Landing />} />
+            <Route path="/auth" element={<Auth />} />
+            
+            {/* Superuser Routes */}
+            <Route
+              path="/superuser"
+              element={
+                <ProtectedRoute allowedRoles={["superuser"]}>
+                  <SuperuserDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/superuser/schools"
+              element={
+                <ProtectedRoute allowedRoles={["superuser"]}>
+                  <SuperuserSchools />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/superuser/subscriptions"
+              element={
+                <ProtectedRoute allowedRoles={["superuser"]}>
+                  <SuperuserSubscriptions />
+                </ProtectedRoute>
+              }
+            />
+            
+            {/* Admin Routes */}
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/students"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AdminStudents />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/teachers"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AdminTeachers />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/classes"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AdminClasses />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/finances"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AdminFinances />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/communication"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AdminCommunication />
+                </ProtectedRoute>
+              }
+            />
+            
+            {/* Teacher Routes */}
+            <Route
+              path="/teacher"
+              element={
+                <ProtectedRoute allowedRoles={["teacher"]}>
+                  <TeacherDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/teacher/classes"
+              element={
+                <ProtectedRoute allowedRoles={["teacher"]}>
+                  <TeacherClasses />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/teacher/register"
+              element={
+                <ProtectedRoute allowedRoles={["teacher"]}>
+                  <TeacherAttendance />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/teacher/schemes"
+              element={
+                <ProtectedRoute allowedRoles={["teacher"]}>
+                  <TeacherSchemes />
+                </ProtectedRoute>
+              }
+            />
+            
+            {/* Catch-all */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,26 +10,99 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { School, ArrowLeft, Mail, Lock, User } from "lucide-react";
+import { School, ArrowLeft, Mail, Lock, User, Loader2 } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 
 type AuthMode = "login" | "signup";
+type AppRole = "superuser" | "admin" | "teacher";
+
+interface SchoolOption {
+  id: string;
+  name: string;
+}
 
 export default function Auth() {
   const [mode, setMode] = useState<AuthMode>("login");
-  const [role, setRole] = useState<string>("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [role, setRole] = useState<AppRole | "">("");
+  const [schoolId, setSchoolId] = useState("");
+  const [schools, setSchools] = useState<SchoolOption[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  
   const navigate = useNavigate();
+  const { signIn, signUp, user, currentRole, loading } = useAuth();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // Fetch schools for signup
+  useEffect(() => {
+    const fetchSchools = async () => {
+      const { data } = await supabase
+        .from("schools")
+        .select("id, name")
+        .order("name");
+      
+      if (data) {
+        setSchools(data);
+      }
+    };
+    
+    fetchSchools();
+  }, []);
+
+  // Redirect if already logged in
+  useEffect(() => {
+    if (!loading && user && currentRole) {
+      switch (currentRole) {
+        case "superuser":
+          navigate("/superuser");
+          break;
+        case "admin":
+          navigate("/admin");
+          break;
+        case "teacher":
+          navigate("/teacher");
+          break;
+      }
+    }
+  }, [user, currentRole, loading, navigate]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // For demo purposes, navigate based on selected role
-    if (role === "superuser") {
-      navigate("/superuser");
-    } else if (role === "admin") {
-      navigate("/admin");
-    } else if (role === "teacher") {
-      navigate("/teacher");
+    setIsSubmitting(true);
+
+    try {
+      if (mode === "login") {
+        const { error } = await signIn(email, password);
+        if (!error) {
+          // Will redirect via useEffect
+        }
+      } else {
+        if (!role) {
+          setIsSubmitting(false);
+          return;
+        }
+        
+        const { error } = await signUp(
+          email,
+          password,
+          fullName,
+          role as AppRole,
+          role !== "superuser" ? schoolId : undefined
+        );
+        
+        if (!error) {
+          // Auto-login after signup
+          await signIn(email, password);
+        }
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
+
+  const needsSchool = role === "admin" || role === "teacher";
 
   return (
     <div className="min-h-screen flex">
@@ -93,7 +166,7 @@ export default function Auth() {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-5">
             {mode === "signup" && (
               <div className="space-y-2">
                 <Label htmlFor="name">Full Name</Label>
@@ -104,6 +177,8 @@ export default function Auth() {
                     type="text"
                     placeholder="John Doe"
                     className="pl-10"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
                     required
                   />
                 </div>
@@ -119,6 +194,8 @@ export default function Auth() {
                   type="email"
                   placeholder="you@school.com"
                   className="pl-10"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   required
                 />
               </div>
@@ -133,14 +210,19 @@ export default function Auth() {
                   type="password"
                   placeholder="••••••••"
                   className="pl-10"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                   required
+                  minLength={6}
                 />
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="role">Sign in as</Label>
-              <Select value={role} onValueChange={setRole} required>
+              <Label htmlFor="role">
+                {mode === "login" ? "Sign in as" : "Register as"}
+              </Label>
+              <Select value={role} onValueChange={(v) => setRole(v as AppRole)} required>
                 <SelectTrigger id="role">
                   <SelectValue placeholder="Select your role" />
                 </SelectTrigger>
@@ -152,8 +234,49 @@ export default function Auth() {
               </Select>
             </div>
 
-            <Button type="submit" className="w-full" size="lg">
-              {mode === "login" ? "Sign In" : "Create Account"}
+            {mode === "signup" && needsSchool && (
+              <div className="space-y-2">
+                <Label htmlFor="school">Select School</Label>
+                <Select value={schoolId} onValueChange={setSchoolId}>
+                  <SelectTrigger id="school">
+                    <SelectValue placeholder="Select your school" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {schools.length === 0 ? (
+                      <SelectItem value="none" disabled>
+                        No schools available yet
+                      </SelectItem>
+                    ) : (
+                      schools.map((school) => (
+                        <SelectItem key={school.id} value={school.id}>
+                          {school.name}
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+                {schools.length === 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Contact your superuser to add your school first.
+                  </p>
+                )}
+              </div>
+            )}
+
+            <Button 
+              type="submit" 
+              className="w-full" 
+              size="lg"
+              disabled={isSubmitting || (mode === "signup" && needsSchool && !schoolId)}
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  {mode === "login" ? "Signing in..." : "Creating account..."}
+                </>
+              ) : (
+                mode === "login" ? "Sign In" : "Create Account"
+              )}
             </Button>
           </form>
 
