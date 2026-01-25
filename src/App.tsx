@@ -18,6 +18,7 @@ import NotFound from "./pages/NotFound";
 import SuperuserDashboard from "./pages/superuser/SuperuserDashboard";
 import SuperuserSchools from "./pages/superuser/SuperuserSchools";
 import SuperuserSubscriptions from "./pages/superuser/SuperuserSubscriptions";
+import SuperuserPendingUsers from "./pages/superuser/SuperuserPendingUsers";
 
 // Admin pages
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -71,6 +72,14 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={["superuser"]}>
                   <SuperuserSubscriptions />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/superuser/pending-users"
+              element={
+                <ProtectedRoute allowedRoles={["superuser"]}>
+                  <SuperuserPendingUsers />
                 </ProtectedRoute>
               }
             />

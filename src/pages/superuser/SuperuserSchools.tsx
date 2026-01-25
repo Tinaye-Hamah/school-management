@@ -28,7 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Building2, Edit, Trash2, Loader2 } from "lucide-react";
+import { Plus, Search, Building2, Edit, Trash2, Loader2, Copy, Key, Ban, CheckCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -44,6 +44,7 @@ interface School {
   subscription_status: "active" | "expired" | "suspended" | "trial";
   max_students: number;
   created_at: string;
+  invite_code: string | null;
 }
 
 export default function SuperuserSchools() {
@@ -179,7 +180,8 @@ export default function SuperuserSchools() {
   const filteredSchools = schools.filter(
     (school) =>
       school.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      school.email?.toLowerCase().includes(searchTerm.toLowerCase())
+      school.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      school.invite_code?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const getStatusBadge = (status: string) => {
@@ -190,6 +192,42 @@ export default function SuperuserSchools() {
       suspended: "destructive",
     };
     return <Badge variant={variants[status] || "outline"}>{status}</Badge>;
+  };
+
+  const copyInviteCode = (code: string) => {
+    navigator.clipboard.writeText(code);
+    toast({
+      title: "Invite code copied!",
+      description: "Share this code with the school admin to register.",
+    });
+  };
+
+  const handleSuspend = async (school: School) => {
+    try {
+      await supabase
+        .from("schools")
+        .update({ subscription_status: "suspended" })
+        .eq("id", school.id);
+
+      toast({ title: "School suspended" });
+      fetchSchools();
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const handleActivate = async (school: School) => {
+    try {
+      await supabase
+        .from("schools")
+        .update({ subscription_status: "active" })
+        .eq("id", school.id);
+
+      toast({ title: "School activated" });
+      fetchSchools();
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    }
   };
 
   return (
@@ -339,24 +377,23 @@ export default function SuperuserSchools() {
             <TableHeader>
               <TableRow>
                 <TableHead>School Name</TableHead>
+                <TableHead>Invite Code</TableHead>
                 <TableHead>Level</TableHead>
-                <TableHead>Principal</TableHead>
                 <TableHead>Contact</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Max Students</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8">
+                  <TableCell colSpan={6} className="text-center py-8">
                     <Loader2 className="h-6 w-6 animate-spin mx-auto" />
                   </TableCell>
                 </TableRow>
               ) : filteredSchools.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8">
+                  <TableCell colSpan={6} className="text-center py-8">
                     <Building2 className="h-12 w-12 mx-auto text-muted-foreground mb-2" />
                     <p className="text-muted-foreground">No schools found</p>
                   </TableCell>
@@ -364,9 +401,32 @@ export default function SuperuserSchools() {
               ) : (
                 filteredSchools.map((school) => (
                   <TableRow key={school.id}>
-                    <TableCell className="font-medium">{school.name}</TableCell>
+                    <TableCell>
+                      <div>
+                        <div className="font-medium">{school.name}</div>
+                        <div className="text-sm text-muted-foreground">{school.principal_name || "No principal"}</div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {school.invite_code ? (
+                        <div className="flex items-center gap-2">
+                          <code className="bg-muted px-2 py-1 rounded text-sm font-mono">
+                            {school.invite_code}
+                          </code>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7"
+                            onClick={() => copyInviteCode(school.invite_code!)}
+                          >
+                            <Copy className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">-</span>
+                      )}
+                    </TableCell>
                     <TableCell className="capitalize">{school.level}</TableCell>
-                    <TableCell>{school.principal_name || "-"}</TableCell>
                     <TableCell>
                       <div className="text-sm">
                         {school.email && <div>{school.email}</div>}
@@ -374,13 +434,32 @@ export default function SuperuserSchools() {
                       </div>
                     </TableCell>
                     <TableCell>{getStatusBadge(school.subscription_status)}</TableCell>
-                    <TableCell>{school.max_students}</TableCell>
                     <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
+                      <div className="flex justify-end gap-1">
+                        {school.subscription_status === "suspended" || school.subscription_status === "expired" ? (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleActivate(school)}
+                            title="Activate School"
+                          >
+                            <CheckCircle className="h-4 w-4 text-green-600" />
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleSuspend(school)}
+                            title="Suspend School"
+                          >
+                            <Ban className="h-4 w-4 text-orange-600" />
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"
                           onClick={() => handleEdit(school)}
+                          title="Edit School"
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
@@ -388,6 +467,7 @@ export default function SuperuserSchools() {
                           variant="ghost"
                           size="icon"
                           onClick={() => handleDelete(school.id)}
+                          title="Delete School"
                         >
                           <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>
