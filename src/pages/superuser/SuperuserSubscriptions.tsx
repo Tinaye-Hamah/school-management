@@ -62,7 +62,7 @@ export default function SuperuserSubscriptions() {
   const [formData, setFormData] = useState({
     school_id: "",
     plan_name: "Primary School",
-    amount: 29,
+    amount: 15,
     months: 1,
     payment_reference: "",
   });
@@ -189,7 +189,7 @@ export default function SuperuserSubscriptions() {
     setFormData({
       school_id: "",
       plan_name: "Primary School",
-      amount: 29,
+      amount: 15,
       months: 1,
       payment_reference: "",
     });
@@ -259,20 +259,20 @@ export default function SuperuserSubscriptions() {
                       value={formData.plan_name}
                       onValueChange={(v) => {
                         const amounts: Record<string, number> = {
-                          "Primary School": 29,
-                          "Secondary School": 49,
-                          "Combined": 79,
+                          "Primary School": 15,
+                          "Secondary School": 25,
+                          "Combined": 35,
                         };
-                        setFormData({ ...formData, plan_name: v, amount: amounts[v] || 29 });
+                        setFormData({ ...formData, plan_name: v, amount: amounts[v] || 15 });
                       }}
                     >
                       <SelectTrigger>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Primary School">Primary School - $29/mo</SelectItem>
-                        <SelectItem value="Secondary School">Secondary School - $49/mo</SelectItem>
-                        <SelectItem value="Combined">Combined - $79/mo</SelectItem>
+                        <SelectItem value="Primary School">Primary School - US$15/mo</SelectItem>
+                        <SelectItem value="Secondary School">Secondary School - US$25/mo</SelectItem>
+                        <SelectItem value="Combined">Combined - US$35/mo</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -290,7 +290,7 @@ export default function SuperuserSubscriptions() {
                       />
                     </div>
                     <div className="grid gap-2">
-                      <Label>Amount ($)</Label>
+                      <Label>Amount (US$)</Label>
                       <Input
                         type="number"
                         value={formData.amount * formData.months}

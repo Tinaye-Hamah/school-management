@@ -16,39 +16,39 @@ const features = [
   {
     icon: Users,
     title: "Student Management",
-    description: "Easily manage student records, enrollment, and academic progress across all grades.",
+    description: "Easily manage student records, enrollment, and academic progress from ECD to Form 6.",
   },
   {
     icon: GraduationCap,
     title: "Teacher Portal",
-    description: "Empower teachers with tools for attendance, scheme books, and class management.",
+    description: "Empower teachers with tools for attendance registers, scheme books, and class management.",
   },
   {
     icon: DollarSign,
     title: "Financial Management",
-    description: "Track fees, payments, and generate financial reports with ease.",
+    description: "Track fees in USD/ZiG, record payments via EcoCash, and generate financial reports.",
   },
   {
     icon: MessageSquare,
     title: "SMS Communication",
-    description: "Send instant announcements to parents and teachers via SMS.",
+    description: "Send instant announcements to parents and teachers via Econet/NetOne SMS.",
   },
   {
     icon: BookOpen,
     title: "Academic Tools",
-    description: "Manage timetables, schemes of work, and curriculum planning.",
+    description: "Manage timetables, schemes of work aligned to ZIMSEC curriculum.",
   },
   {
     icon: Shield,
     title: "Secure Access",
-    description: "Role-based access control with subscription management.",
+    description: "Role-based access control with subscription management for schools.",
   },
 ];
 
 const plans = [
-  { name: "Primary School", students: "Up to 500 students", price: "$29" },
-  { name: "Secondary School", students: "Up to 1000 students", price: "$49" },
-  { name: "Combined", students: "Unlimited students", price: "$79" },
+  { name: "Primary School", students: "Up to 500 learners", price: "US$15" },
+  { name: "Secondary School", students: "Up to 1000 learners", price: "US$25" },
+  { name: "Combined", students: "Unlimited learners", price: "US$35" },
 ];
 
 export default function Landing() {
@@ -79,11 +79,11 @@ export default function Landing() {
 
           <div className="mx-auto max-w-4xl text-center">
             <h1 className="font-display text-4xl font-bold tracking-tight text-primary-foreground sm:text-5xl lg:text-6xl animate-fade-in">
-              Complete School Management for
-              <span className="block text-accent mt-2">Rural Education</span>
+              School Management for
+              <span className="block text-accent mt-2">Zimbabwean Rural Schools</span>
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-lg text-primary-foreground/80 animate-slide-up">
-              Empower your school with a comprehensive platform designed for primary and secondary education. Manage students, teachers, finances, and communication—all in one place.
+              Empower your school with a comprehensive platform designed for Zimbabwean primary and secondary education. Manage learners, teachers, finances, and communication—all in one place.
             </p>
             <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4 animate-slide-up">
               <Link to="/auth">
@@ -202,7 +202,7 @@ export default function Landing() {
               Ready to Transform Your School?
             </h2>
             <p className="mt-4 text-lg text-primary-foreground/80 max-w-2xl mx-auto">
-              Join hundreds of rural schools already using EduManage Pro to streamline their operations.
+              Join hundreds of Zimbabwean rural schools already using EduManage Pro to streamline their operations.
             </p>
             <div className="mt-8">
               <Link to="/auth">

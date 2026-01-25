@@ -33,8 +33,8 @@ export default function SubscriptionRestricted() {
         <div className="bg-muted/50 rounded-lg p-4 text-left space-y-2">
           <h3 className="font-medium text-sm">What you can do:</h3>
           <ul className="text-sm text-muted-foreground space-y-1">
-            <li>• Contact your school administrator</li>
-            <li>• Reach out to platform support</li>
+            <li>• Contact your school head or administrator</li>
+            <li>• Reach out to EduManage Pro support</li>
             <li>• Wait for subscription renewal</li>
           </ul>
         </div>
