@@ -11,6 +11,7 @@ import Landing from "./pages/Landing";
 import Auth from "./pages/Auth";
 import SuperuserLogin from "./pages/SuperuserLogin";
 import PendingApproval from "./pages/PendingApproval";
+import SubscriptionRestricted from "./pages/SubscriptionRestricted";
 import NotFound from "./pages/NotFound";
 
 // Superuser pages
@@ -47,6 +48,7 @@ const App = () => (
             <Route path="/auth" element={<Auth />} />
             <Route path="/sudo" element={<SuperuserLogin />} />
             <Route path="/pending-approval" element={<PendingApproval />} />
+            <Route path="/subscription-restricted" element={<SubscriptionRestricted />} />
             {/* Superuser Routes */}
             <Route
               path="/superuser"
