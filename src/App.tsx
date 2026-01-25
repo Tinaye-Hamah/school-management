@@ -9,6 +9,8 @@ import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 // Public pages
 import Landing from "./pages/Landing";
 import Auth from "./pages/Auth";
+import SuperuserLogin from "./pages/SuperuserLogin";
+import PendingApproval from "./pages/PendingApproval";
 import NotFound from "./pages/NotFound";
 
 // Superuser pages
@@ -43,7 +45,8 @@ const App = () => (
             {/* Public routes */}
             <Route path="/" element={<Landing />} />
             <Route path="/auth" element={<Auth />} />
-            
+            <Route path="/sudo" element={<SuperuserLogin />} />
+            <Route path="/pending-approval" element={<PendingApproval />} />
             {/* Superuser Routes */}
             <Route
               path="/superuser"
