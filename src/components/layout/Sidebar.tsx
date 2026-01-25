@@ -29,6 +29,7 @@ const superuserLinks = [
   { href: "/superuser", label: "Dashboard", icon: LayoutDashboard },
   { href: "/superuser/schools", label: "Schools", icon: Building2 },
   { href: "/superuser/subscriptions", label: "Subscriptions", icon: CreditCard },
+  { href: "/superuser/pending-users", label: "Pending Users", icon: Users },
 ];
 
 const adminLinks = [
