@@ -11,7 +11,7 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
-  const { user, loading, currentRole, isSuperuser, isAdmin, isTeacher } = useAuth();
+  const { user, loading, currentRole, isSuperuser, isAdmin, isTeacher, isSchoolRestricted } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -27,6 +27,11 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
 
   if (!user) {
     return <Navigate to="/auth" state={{ from: location }} replace />;
+  }
+
+  // Check if school subscription is restricted (for non-superusers)
+  if (isSchoolRestricted && !isSuperuser) {
+    return <Navigate to="/subscription-restricted" replace />;
   }
 
   // If no specific roles required, just check authentication

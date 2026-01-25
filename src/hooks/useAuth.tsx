@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 
 type AppRole = "superuser" | "admin" | "teacher";
+type SubscriptionStatus = "active" | "expired" | "suspended" | "trial";
 
 interface UserRole {
   role: AppRole;
@@ -18,12 +19,14 @@ interface AuthContextType {
   roles: UserRole[];
   currentRole: AppRole | null;
   schoolId: string | null;
+  schoolSubscriptionStatus: SubscriptionStatus | null;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, fullName: string, role: AppRole, schoolId?: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   isSuperuser: boolean;
   isAdmin: boolean;
   isTeacher: boolean;
+  isSchoolRestricted: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -33,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [roles, setRoles] = useState<UserRole[]>([]);
+  const [schoolSubscriptionStatus, setSchoolSubscriptionStatus] = useState<SubscriptionStatus | null>(null);
   const { toast } = useToast();
 
   const fetchUserRoles = async (userId: string) => {
@@ -194,6 +198,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isSuperuser = roles.some(r => r.role === "superuser");
   const isAdmin = roles.some(r => r.role === "admin");
   const isTeacher = roles.some(r => r.role === "teacher");
+  const isSchoolRestricted = !isSuperuser && schoolSubscriptionStatus !== null && 
+    (schoolSubscriptionStatus === "expired" || schoolSubscriptionStatus === "suspended");
+
+  // Fetch school subscription status when schoolId changes
+  useEffect(() => {
+    const fetchSchoolStatus = async () => {
+      if (!schoolId || isSuperuser) {
+        setSchoolSubscriptionStatus(null);
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("schools")
+        .select("subscription_status")
+        .eq("id", schoolId)
+        .single();
+
+      if (!error && data) {
+        setSchoolSubscriptionStatus(data.subscription_status as SubscriptionStatus);
+      }
+    };
+
+    fetchSchoolStatus();
+  }, [schoolId, isSuperuser]);
 
   return (
     <AuthContext.Provider
@@ -204,12 +232,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         roles,
         currentRole,
         schoolId,
+        schoolSubscriptionStatus,
         signIn,
         signUp,
         signOut,
         isSuperuser,
         isAdmin,
         isTeacher,
+        isSchoolRestricted,
       }}
     >
       {children}
