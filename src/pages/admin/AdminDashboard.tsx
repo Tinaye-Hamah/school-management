@@ -4,6 +4,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { QuickActions } from "@/components/dashboard/QuickActions";
+import { PendingUsersSection } from "@/components/admin/PendingUsersSection";
 import {
   Users,
   GraduationCap,
@@ -14,9 +15,13 @@ import {
   Receipt,
   ClipboardList,
   Loader2,
+  Copy,
+  Key,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 
 interface DashboardStats {
   totalStudents: number;
@@ -36,6 +41,7 @@ interface Activity {
 export default function AdminDashboard() {
   const navigate = useNavigate();
   const { schoolId, user } = useAuth();
+  const { toast } = useToast();
   const [stats, setStats] = useState<DashboardStats>({
     totalStudents: 0,
     totalTeachers: 0,
@@ -44,6 +50,7 @@ export default function AdminDashboard() {
   });
   const [activities, setActivities] = useState<Activity[]>([]);
   const [schoolName, setSchoolName] = useState("Your School");
+  const [inviteCode, setInviteCode] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -55,15 +62,16 @@ export default function AdminDashboard() {
       
       setLoading(true);
 
-      // Fetch school name
+      // Fetch school name and invite code
       const { data: schoolData } = await supabase
         .from("schools")
-        .select("name")
+        .select("name, invite_code")
         .eq("id", schoolId)
         .single();
 
       if (schoolData) {
         setSchoolName(schoolData.name);
+        setInviteCode(schoolData.invite_code || "");
       }
 
       // Fetch students count
@@ -164,6 +172,14 @@ export default function AdminDashboard() {
     return `${Math.floor(seconds / 86400)} days ago`;
   };
 
+  const copyInviteCode = () => {
+    navigator.clipboard.writeText(inviteCode);
+    toast({
+      title: "Invite code copied!",
+      description: "Share this code with teachers to let them register.",
+    });
+  };
+
   const quickActions = [
     { 
       id: "1", 
@@ -232,6 +248,26 @@ export default function AdminDashboard() {
             Welcome back! Here's what's happening at your school today.
           </p>
         </div>
+
+        {/* Invite Code Card */}
+        {inviteCode && (
+          <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Key className="h-5 w-5 text-primary" />
+              <div>
+                <p className="text-sm text-muted-foreground">School Invite Code</p>
+                <p className="font-mono font-bold text-lg">{inviteCode}</p>
+              </div>
+            </div>
+            <Button variant="outline" size="sm" onClick={copyInviteCode}>
+              <Copy className="h-4 w-4 mr-2" />
+              Copy
+            </Button>
+          </div>
+        )}
+
+        {/* Pending Users Section */}
+        <PendingUsersSection />
 
         {/* Stats Grid */}
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">

@@ -10,17 +10,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { School, ArrowLeft, Mail, Lock, User, Loader2 } from "lucide-react";
+import { School, ArrowLeft, Mail, Lock, User, Loader2, Key } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 type AuthMode = "login" | "signup";
-type AppRole = "superuser" | "admin" | "teacher";
-
-interface SchoolOption {
-  id: string;
-  name: string;
-}
+type AppRole = "admin" | "teacher";
 
 export default function Auth() {
   const [mode, setMode] = useState<AuthMode>("login");
@@ -28,33 +24,40 @@ export default function Auth() {
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<AppRole | "">("");
-  const [schoolId, setSchoolId] = useState("");
-  const [schools, setSchools] = useState<SchoolOption[]>([]);
+  const [inviteCode, setInviteCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   
   const navigate = useNavigate();
-  const { signIn, signUp, user, currentRole, loading, isSuperuser, isAdmin, isTeacher } = useAuth();
+  const { signIn, signUp, user, loading, isSuperuser, isAdmin, isTeacher } = useAuth();
+  const { toast } = useToast();
 
-  // Fetch schools for signup
+  // Check for pending registration status
+  const [hasPendingRegistration, setHasPendingRegistration] = useState(false);
+
   useEffect(() => {
-    const fetchSchools = async () => {
-      const { data } = await supabase
-        .from("schools")
-        .select("id, name")
-        .order("name");
-      
-      if (data) {
-        setSchools(data);
+    const checkPendingRegistration = async () => {
+      if (user && !isSuperuser && !isAdmin && !isTeacher) {
+        const { data } = await supabase
+          .from("pending_users")
+          .select("id, status")
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        if (data) {
+          setHasPendingRegistration(true);
+          navigate("/pending-approval", { replace: true });
+        }
       }
     };
-    
-    fetchSchools();
-  }, []);
 
-  // Redirect if already logged in - use role booleans for reliability
+    if (!loading && user) {
+      checkPendingRegistration();
+    }
+  }, [user, loading, isSuperuser, isAdmin, isTeacher, navigate]);
+
+  // Redirect if already logged in with role
   useEffect(() => {
     if (!loading && user) {
-      // Wait a moment for roles to load, then redirect
       const redirectTimer = setTimeout(() => {
         if (isSuperuser) {
           navigate("/superuser", { replace: true });
@@ -80,30 +83,85 @@ export default function Auth() {
           // Will redirect via useEffect
         }
       } else {
-        if (!role) {
+        if (!role || !inviteCode) {
+          toast({
+            title: "Missing information",
+            description: "Please fill in all required fields.",
+            variant: "destructive",
+          });
           setIsSubmitting(false);
           return;
         }
-        
-        const { error } = await signUp(
+
+        // Verify invite code and get school
+        const { data: schoolData, error: schoolError } = await supabase
+          .from("schools")
+          .select("id, name")
+          .eq("invite_code", inviteCode.toUpperCase().trim())
+          .maybeSingle();
+
+        if (schoolError || !schoolData) {
+          toast({
+            title: "Invalid invite code",
+            description: "The school invite code you entered is not valid.",
+            variant: "destructive",
+          });
+          setIsSubmitting(false);
+          return;
+        }
+
+        // Sign up the user
+        const { error: signUpError } = await signUp(
           email,
           password,
           fullName,
           role as AppRole,
-          role !== "superuser" ? schoolId : undefined
+          schoolData.id
         );
         
-        if (!error) {
-          // Auto-login after signup
-          await signIn(email, password);
+        if (signUpError) {
+          setIsSubmitting(false);
+          return;
         }
+
+        // Auto-login after signup
+        const { error: signInError } = await signIn(email, password);
+        
+        if (signInError) {
+          setIsSubmitting(false);
+          return;
+        }
+
+        // Create pending registration (user is now logged in)
+        const { data: { user: currentUser } } = await supabase.auth.getUser();
+        
+        if (currentUser) {
+          const { error: pendingError } = await supabase
+            .from("pending_users")
+            .insert({
+              user_id: currentUser.id,
+              email: email,
+              full_name: fullName,
+              requested_role: role,
+              school_id: schoolData.id,
+            });
+
+          if (pendingError) {
+            console.error("Pending registration error:", pendingError);
+          }
+        }
+
+        toast({
+          title: "Registration submitted!",
+          description: `Your request to join ${schoolData.name} is pending approval.`,
+        });
+
+        navigate("/pending-approval", { replace: true });
       }
     } finally {
       setIsSubmitting(false);
     }
   };
-
-  const needsSchool = role === "admin" || role === "teacher";
 
   return (
     <div className="min-h-screen flex">
@@ -158,32 +216,53 @@ export default function Auth() {
 
           <div className="space-y-2">
             <h2 className="font-display text-3xl font-bold">
-              {mode === "login" ? "Welcome back" : "Create account"}
+              {mode === "login" ? "Welcome back" : "Join your school"}
             </h2>
             <p className="text-muted-foreground">
               {mode === "login"
                 ? "Sign in to access your dashboard"
-                : "Get started with your school management journey"}
+                : "Enter your school's invite code to register"}
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
             {mode === "signup" && (
-              <div className="space-y-2">
-                <Label htmlFor="name">Full Name</Label>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                  <Input
-                    id="name"
-                    type="text"
-                    placeholder="John Doe"
-                    className="pl-10"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    required
-                  />
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="name">Full Name</Label>
+                  <div className="relative">
+                    <User className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                    <Input
+                      id="name"
+                      type="text"
+                      placeholder="John Doe"
+                      className="pl-10"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      required
+                    />
+                  </div>
                 </div>
-              </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="inviteCode">School Invite Code</Label>
+                  <div className="relative">
+                    <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                    <Input
+                      id="inviteCode"
+                      type="text"
+                      placeholder="e.g., ABC12345"
+                      className="pl-10 uppercase"
+                      value={inviteCode}
+                      onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                      required
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Ask your school administrator for the invite code
+                  </p>
+                </div>
+              </>
             )}
 
             <div className="space-y-2">
@@ -219,47 +298,18 @@ export default function Auth() {
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="role">
-                {mode === "login" ? "Sign in as" : "Register as"}
-              </Label>
-              <Select value={role} onValueChange={(v) => setRole(v as AppRole)} required>
-                <SelectTrigger id="role">
-                  <SelectValue placeholder="Select your role" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="admin">School Administrator</SelectItem>
-                  <SelectItem value="teacher">Teacher</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {mode === "signup" && needsSchool && (
+            {mode === "signup" && (
               <div className="space-y-2">
-                <Label htmlFor="school">Select School</Label>
-                <Select value={schoolId} onValueChange={setSchoolId}>
-                  <SelectTrigger id="school">
-                    <SelectValue placeholder="Select your school" />
+                <Label htmlFor="role">Register as</Label>
+                <Select value={role} onValueChange={(v) => setRole(v as AppRole)} required>
+                  <SelectTrigger id="role">
+                    <SelectValue placeholder="Select your role" />
                   </SelectTrigger>
                   <SelectContent>
-                    {schools.length === 0 ? (
-                      <SelectItem value="none" disabled>
-                        No schools available yet
-                      </SelectItem>
-                    ) : (
-                      schools.map((school) => (
-                        <SelectItem key={school.id} value={school.id}>
-                          {school.name}
-                        </SelectItem>
-                      ))
-                    )}
+                    <SelectItem value="admin">School Administrator</SelectItem>
+                    <SelectItem value="teacher">Teacher</SelectItem>
                   </SelectContent>
                 </Select>
-                {schools.length === 0 && (
-                  <p className="text-xs text-muted-foreground">
-                    Contact your superuser to add your school first.
-                  </p>
-                )}
               </div>
             )}
 
@@ -267,15 +317,15 @@ export default function Auth() {
               type="submit" 
               className="w-full" 
               size="lg"
-              disabled={isSubmitting || (mode === "signup" && needsSchool && !schoolId)}
+              disabled={isSubmitting || (mode === "signup" && (!inviteCode || !role))}
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  {mode === "login" ? "Signing in..." : "Creating account..."}
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  {mode === "login" ? "Signing in..." : "Submitting..."}
                 </>
               ) : (
-                mode === "login" ? "Sign In" : "Create Account"
+                mode === "login" ? "Sign In" : "Submit Registration"
               )}
             </Button>
           </form>

@@ -293,6 +293,59 @@ export type Database = {
           },
         ]
       }
+      pending_users: {
+        Row: {
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          rejection_reason: string | null
+          requested_role: Database["public"]["Enums"]["app_role"]
+          reviewed_at: string | null
+          reviewed_by: string | null
+          school_id: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          full_name: string
+          id?: string
+          rejection_reason?: string | null
+          requested_role: Database["public"]["Enums"]["app_role"]
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          school_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
+          rejection_reason?: string | null
+          requested_role?: Database["public"]["Enums"]["app_role"]
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          school_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pending_users_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -404,6 +457,7 @@ export type Database = {
           created_at: string
           email: string | null
           id: string
+          invite_code: string | null
           level: Database["public"]["Enums"]["school_level"]
           logo_url: string | null
           max_students: number | null
@@ -419,6 +473,7 @@ export type Database = {
           created_at?: string
           email?: string | null
           id?: string
+          invite_code?: string | null
           level?: Database["public"]["Enums"]["school_level"]
           logo_url?: string | null
           max_students?: number | null
@@ -434,6 +489,7 @@ export type Database = {
           created_at?: string
           email?: string | null
           id?: string
+          invite_code?: string | null
           level?: Database["public"]["Enums"]["school_level"]
           logo_url?: string | null
           max_students?: number | null
