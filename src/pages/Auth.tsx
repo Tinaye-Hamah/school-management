@@ -33,7 +33,7 @@ export default function Auth() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   
   const navigate = useNavigate();
-  const { signIn, signUp, user, currentRole, loading } = useAuth();
+  const { signIn, signUp, user, currentRole, loading, isSuperuser, isAdmin, isTeacher } = useAuth();
 
   // Fetch schools for signup
   useEffect(() => {
@@ -51,22 +51,23 @@ export default function Auth() {
     fetchSchools();
   }, []);
 
-  // Redirect if already logged in
+  // Redirect if already logged in - use role booleans for reliability
   useEffect(() => {
-    if (!loading && user && currentRole) {
-      switch (currentRole) {
-        case "superuser":
-          navigate("/superuser");
-          break;
-        case "admin":
-          navigate("/admin");
-          break;
-        case "teacher":
-          navigate("/teacher");
-          break;
-      }
+    if (!loading && user) {
+      // Wait a moment for roles to load, then redirect
+      const redirectTimer = setTimeout(() => {
+        if (isSuperuser) {
+          navigate("/superuser", { replace: true });
+        } else if (isAdmin) {
+          navigate("/admin", { replace: true });
+        } else if (isTeacher) {
+          navigate("/teacher", { replace: true });
+        }
+      }, 100);
+      
+      return () => clearTimeout(redirectTimer);
     }
-  }, [user, currentRole, loading, navigate]);
+  }, [user, loading, isSuperuser, isAdmin, isTeacher, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -227,7 +228,6 @@ export default function Auth() {
                   <SelectValue placeholder="Select your role" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="superuser">Superuser (Platform Admin)</SelectItem>
                   <SelectItem value="admin">School Administrator</SelectItem>
                   <SelectItem value="teacher">Teacher</SelectItem>
                 </SelectContent>
