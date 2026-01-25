@@ -214,7 +214,7 @@ export default function AdminFinances() {
         <div className="grid gap-4 md:grid-cols-3">
           <div className="stat-card">
             <p className="text-sm text-muted-foreground">Total Collected</p>
-            <p className="text-3xl font-bold font-display text-success">${totalCollected.toFixed(2)}</p>
+            <p className="text-3xl font-bold font-display text-success">US${totalCollected.toFixed(2)}</p>
           </div>
           <div className="stat-card">
             <p className="text-sm text-muted-foreground">Payments This Month</p>
@@ -294,7 +294,7 @@ export default function AdminFinances() {
                           <SelectContent>
                             {feeStructures.map((f) => (
                               <SelectItem key={f.id} value={f.id}>
-                                {f.name} - ${f.amount}
+                                {f.name} - US${f.amount}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -323,8 +323,10 @@ export default function AdminFinances() {
                             <SelectContent>
                               <SelectItem value="cash">Cash</SelectItem>
                               <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
-                              <SelectItem value="mobile_money">Mobile Money</SelectItem>
-                              <SelectItem value="check">Check</SelectItem>
+                              <SelectItem value="ecocash">EcoCash</SelectItem>
+                              <SelectItem value="onemoney">OneMoney</SelectItem>
+                              <SelectItem value="innbucks">InnBucks</SelectItem>
+                              <SelectItem value="zipit">ZIPIT</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
@@ -382,9 +384,9 @@ export default function AdminFinances() {
                         <TableCell>
                           {payment.students?.first_name} {payment.students?.last_name}
                         </TableCell>
-                        <TableCell className="font-semibold">${payment.amount}</TableCell>
+                        <TableCell className="font-semibold">US${payment.amount}</TableCell>
                         <TableCell className="capitalize">{payment.payment_method.replace("_", " ")}</TableCell>
-                        <TableCell>{format(new Date(payment.payment_date), "MMM d, yyyy")}</TableCell>
+                        <TableCell>{format(new Date(payment.payment_date), "d MMM yyyy")}</TableCell>
                         <TableCell>
                           <Badge variant={payment.status === "paid" ? "default" : "secondary"}>
                             {payment.status}

@@ -145,7 +145,7 @@ export default function AdminDashboard() {
           activityItems.push({
             id: payment.id,
             title: "Payment received",
-            description: `$${Number(payment.amount).toFixed(2)}`,
+            description: `US$${Number(payment.amount).toFixed(2)}`,
             time: formatTimeAgo(new Date(payment.created_at)),
             type: "info",
           });
@@ -223,7 +223,7 @@ export default function AdminDashboard() {
     },
     {
       title: "Fees Collected",
-      value: loading ? "..." : `$${stats.feesCollected.toLocaleString()}`,
+      value: loading ? "..." : `US$${stats.feesCollected.toLocaleString()}`,
       icon: <DollarSign className="h-6 w-6" />,
       variant: "accent" as const,
     },

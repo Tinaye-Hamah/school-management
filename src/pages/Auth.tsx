@@ -94,16 +94,21 @@ export default function Auth() {
         }
 
         // Verify invite code and get school
+        const codeToCheck = inviteCode.toUpperCase().trim();
+        console.log("Checking invite code:", codeToCheck);
+        
         const { data: schoolData, error: schoolError } = await supabase
           .from("schools")
-          .select("id, name")
-          .eq("invite_code", inviteCode.toUpperCase().trim())
+          .select("id, name, invite_code")
+          .eq("invite_code", codeToCheck)
           .maybeSingle();
+
+        console.log("School lookup result:", { schoolData, schoolError });
 
         if (schoolError || !schoolData) {
           toast({
             title: "Invalid invite code",
-            description: "The school invite code you entered is not valid.",
+            description: "The school invite code you entered is not valid. Please check with your school head.",
             variant: "destructive",
           });
           setIsSubmitting(false);
@@ -180,19 +185,19 @@ export default function Auth() {
           </div>
           
           <h1 className="font-display text-4xl font-bold text-primary-foreground mb-6">
-            Empowering Rural Education
+            Empowering Zimbabwean Rural Education
           </h1>
           <p className="text-lg text-primary-foreground/80 max-w-md">
-            A comprehensive school management system designed for primary and secondary schools. 
-            Manage students, teachers, finances, and more—all from one platform.
+            A comprehensive school management system designed for Zimbabwean primary and secondary schools. 
+            Manage learners, teachers, finances, and more—all from one platform.
           </p>
 
           <div className="mt-12 space-y-4">
             {[
-              "Complete student & teacher management",
-              "Financial tracking & reporting",
-              "SMS communication with parents",
-              "Attendance & scheme book tools",
+              "Complete learner & teacher management",
+              "Fee tracking in USD/ZiG with EcoCash support",
+              "SMS notifications via Econet/NetOne",
+              "ZIMSEC-aligned scheme book tools",
             ].map((feature) => (
               <div key={feature} className="flex items-center gap-3">
                 <div className="h-2 w-2 rounded-full bg-accent" />
