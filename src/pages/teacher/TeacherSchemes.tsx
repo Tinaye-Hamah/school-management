@@ -28,10 +28,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Plus, FileText, Edit, Trash2, Loader2 } from "lucide-react";
+import { Plus, FileText, Edit, Trash2, Loader2, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { generateSchemeBookPDF, downloadPDF } from "@/utils/pdfGenerator";
 
 interface Class {
   id: string;
@@ -50,7 +51,13 @@ interface SchemeBook {
   resources: string | null;
   assessment: string | null;
   term: string;
-  classes?: { name: string };
+  classes?: { name: string; grade_level?: string };
+}
+
+interface SchoolInfo {
+  name: string;
+  address?: string | null;
+  stamp_url?: string | null;
 }
 
 export default function TeacherSchemes() {
@@ -60,6 +67,9 @@ export default function TeacherSchemes() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingScheme, setEditingScheme] = useState<SchemeBook | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
+  const [userName, setUserName] = useState("Teacher");
 
   const [formData, setFormData] = useState({
     class_id: "",
@@ -81,6 +91,24 @@ export default function TeacherSchemes() {
     
     setLoading(true);
 
+    // Fetch school info
+    const { data: school } = await supabase
+      .from("schools")
+      .select("name, address, stamp_url")
+      .eq("id", schoolId)
+      .single();
+
+    if (school) setSchoolInfo(school);
+
+    // Fetch teacher profile
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("user_id", user.id)
+      .single();
+
+    if (profile) setUserName(profile.full_name);
+
     // Fetch teacher's classes
     const { data: classesData } = await supabase
       .from("classes")
@@ -93,7 +121,7 @@ export default function TeacherSchemes() {
     // Fetch scheme books
     const { data: schemesData } = await supabase
       .from("scheme_books")
-      .select("*, classes(name)")
+      .select("*, classes(name, grade_level)")
       .eq("teacher_id", user.id)
       .order("week_number");
 
@@ -185,8 +213,52 @@ export default function TeacherSchemes() {
     setEditingScheme(null);
   };
 
+  const handleDownloadPDF = async () => {
+    if (!schoolInfo || schemes.length === 0) {
+      toast({
+        title: "No schemes to download",
+        description: "Add scheme entries first.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setDownloading(true);
+
+    try {
+      const schemeData = schemes.map((s) => ({
+        week_number: s.week_number,
+        term: s.term,
+        subject: s.subject,
+        topic: s.topic,
+        objectives: s.objectives,
+        activities: s.activities,
+        resources: s.resources,
+        assessment: s.assessment,
+        class_name: s.classes?.name,
+      }));
+
+      const blob = await generateSchemeBookPDF(
+        schoolInfo,
+        { name: userName },
+        schemeData
+      );
+
+      downloadPDF(blob, `scheme-book-${new Date().toISOString().split("T")[0]}.pdf`);
+      toast({ title: "PDF downloaded successfully!" });
+    } catch (error: any) {
+      toast({
+        title: "Error generating PDF",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   return (
-    <DashboardLayout role="teacher" userName="Teacher">
+    <DashboardLayout role="teacher" userName={userName} schoolName={schoolInfo?.name}>
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
@@ -195,16 +267,29 @@ export default function TeacherSchemes() {
               Plan and organize your weekly teaching schemes.
             </p>
           </div>
-          <Dialog open={isDialogOpen} onOpenChange={(open) => {
-            setIsDialogOpen(open);
-            if (!open) resetForm();
-          }}>
-            <DialogTrigger asChild>
-              <Button>
-                <Plus className="h-4 w-4 mr-2" />
-                Add Entry
-              </Button>
-            </DialogTrigger>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={handleDownloadPDF}
+              disabled={downloading || schemes.length === 0}
+            >
+              {downloading ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4 mr-2" />
+              )}
+              Download PDF
+            </Button>
+            <Dialog open={isDialogOpen} onOpenChange={(open) => {
+              setIsDialogOpen(open);
+              if (!open) resetForm();
+            }}>
+              <DialogTrigger asChild>
+                <Button>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Entry
+                </Button>
+              </DialogTrigger>
             <DialogContent className="max-w-2xl">
               <form onSubmit={handleSubmit}>
                 <DialogHeader>
@@ -326,10 +411,9 @@ export default function TeacherSchemes() {
                 </DialogFooter>
               </form>
             </DialogContent>
-          </Dialog>
+            </Dialog>
+          </div>
         </div>
-
-        {/* Schemes Table */}
         <div className="card-elevated">
           <Table>
             <TableHeader>

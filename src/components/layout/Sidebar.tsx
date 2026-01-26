@@ -48,6 +48,8 @@ const teacherLinks = [
   { href: "/teacher/classes", label: "My Classes", icon: BookOpen },
   { href: "/teacher/register", label: "Attendance", icon: ClipboardList },
   { href: "/teacher/schemes", label: "Scheme Books", icon: FileText },
+  { href: "/teacher/timetable", label: "My Timetable", icon: Calendar },
+  { href: "/teacher/communication", label: "Messages", icon: MessageSquare },
 ];
 
 const roleConfig = {
