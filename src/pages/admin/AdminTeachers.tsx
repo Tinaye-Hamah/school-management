@@ -62,7 +62,7 @@ export default function AdminTeachers() {
     setLoading(true);
     
     // Get teachers
-    const { data, error } = await supabase
+    const { data: teachersData, error } = await supabase
       .from("teachers")
       .select("*")
       .eq("school_id", schoolId)
@@ -70,9 +70,34 @@ export default function AdminTeachers() {
 
     if (error) {
       console.error("Error:", error);
+      setTeachers([]);
+      setLoading(false);
+      return;
+    }
+
+    // Fetch profiles for each teacher
+    if (teachersData && teachersData.length > 0) {
+      const userIds = teachersData.map(t => t.user_id);
+      const { data: profilesData, error: profilesError } = await supabase
+        .from("profiles")
+        .select("user_id, full_name, email, phone")
+        .in("user_id", userIds);
+
+      if (profilesError) {
+        console.error("Error fetching profiles:", profilesError);
+      }
+
+      // Map profiles to teachers
+      const teachersWithProfiles = teachersData.map(teacher => ({
+        ...teacher,
+        profiles: profilesData?.find(p => p.user_id === teacher.user_id) || null
+      }));
+
+      setTeachers(teachersWithProfiles as Teacher[]);
+    } else {
+      setTeachers([]);
     }
     
-    setTeachers((data as Teacher[]) || []);
     setLoading(false);
   };
 
