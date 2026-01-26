@@ -35,6 +35,8 @@ import TeacherDashboard from "./pages/teacher/TeacherDashboard";
 import TeacherClasses from "./pages/teacher/TeacherClasses";
 import TeacherAttendance from "./pages/teacher/TeacherAttendance";
 import TeacherSchemes from "./pages/teacher/TeacherSchemes";
+import TeacherTimetable from "./pages/teacher/TeacherTimetable";
+import TeacherCommunication from "./pages/teacher/TeacherCommunication";
 
 const queryClient = new QueryClient();
 
@@ -182,6 +184,22 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={["teacher"]}>
                   <TeacherSchemes />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/teacher/timetable"
+              element={
+                <ProtectedRoute allowedRoles={["teacher"]}>
+                  <TeacherTimetable />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/teacher/communication"
+              element={
+                <ProtectedRoute allowedRoles={["teacher"]}>
+                  <TeacherCommunication />
                 </ProtectedRoute>
               }
             />
