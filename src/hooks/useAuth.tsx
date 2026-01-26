@@ -23,10 +23,12 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, fullName: string, role: AppRole, schoolId?: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
+  refreshRoles: () => Promise<void>;
   isSuperuser: boolean;
   isAdmin: boolean;
   isTeacher: boolean;
   isSchoolRestricted: boolean;
+  isPendingApproval: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -37,6 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [roles, setRoles] = useState<UserRole[]>([]);
   const [schoolSubscriptionStatus, setSchoolSubscriptionStatus] = useState<SubscriptionStatus | null>(null);
+  const [isPendingApproval, setIsPendingApproval] = useState(false);
   const { toast } = useToast();
 
   const fetchUserRoles = async (userId: string) => {
@@ -50,7 +53,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return [];
     }
 
+    // If no roles, check if user has a pending registration
+    if (!data || data.length === 0) {
+      const { data: pendingData } = await supabase
+        .from("pending_users")
+        .select("status")
+        .eq("user_id", userId)
+        .eq("status", "pending")
+        .maybeSingle();
+      
+      setIsPendingApproval(!!pendingData);
+    } else {
+      setIsPendingApproval(false);
+    }
+
     return data as UserRole[];
+  };
+
+  const refreshRoles = async () => {
+    if (user) {
+      const newRoles = await fetchUserRoles(user.id);
+      setRoles(newRoles);
+    }
   };
 
   useEffect(() => {
@@ -236,10 +260,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signIn,
         signUp,
         signOut,
+        refreshRoles,
         isSuperuser,
         isAdmin,
         isTeacher,
         isSchoolRestricted,
+        isPendingApproval,
       }}
     >
       {children}

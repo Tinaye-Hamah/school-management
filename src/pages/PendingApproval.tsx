@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Clock, Mail, ArrowLeft, RefreshCw } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Clock, Mail, ArrowLeft, RefreshCw, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 interface PendingRegistration {
   id: string;
@@ -14,9 +15,24 @@ interface PendingRegistration {
 }
 
 export default function PendingApproval() {
-  const { user, signOut } = useAuth();
+  const { user, signOut, isSuperuser, isAdmin, isTeacher, loading: authLoading } = useAuth();
   const [registration, setRegistration] = useState<PendingRegistration | null>(null);
   const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+  const { toast } = useToast();
+
+  // Redirect if user now has a role (was approved)
+  useEffect(() => {
+    if (!authLoading) {
+      if (isSuperuser) {
+        navigate("/superuser", { replace: true });
+      } else if (isAdmin) {
+        navigate("/admin", { replace: true });
+      } else if (isTeacher) {
+        navigate("/teacher", { replace: true });
+      }
+    }
+  }, [authLoading, isSuperuser, isAdmin, isTeacher, navigate]);
 
   const fetchRegistration = async () => {
     if (!user) return;
@@ -30,19 +46,37 @@ export default function PendingApproval() {
 
     if (!error && data) {
       setRegistration(data);
+      
+      // If approved, re-fetch user roles by signing out and back in
+      if (data.status === "approved") {
+        toast({
+          title: "Registration approved!",
+          description: "Please sign in again to access your dashboard.",
+        });
+        // Sign out so user can sign in fresh with new roles
+        await signOut();
+        navigate("/auth", { replace: true });
+      }
     }
     setLoading(false);
   };
 
   useEffect(() => {
-    fetchRegistration();
-  }, [user]);
+    if (user && !authLoading) {
+      fetchRegistration();
+    }
+  }, [user, authLoading]);
 
   const handleSignOut = async () => {
     await signOut();
+    navigate("/auth", { replace: true });
   };
 
-  if (loading) {
+  const handleCheckStatus = async () => {
+    await fetchRegistration();
+  };
+
+  if (loading || authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <RefreshCw className="h-8 w-8 animate-spin text-primary" />
@@ -103,7 +137,7 @@ export default function PendingApproval() {
           <Button
             variant="outline"
             className="w-full"
-            onClick={fetchRegistration}
+            onClick={handleCheckStatus}
           >
             <RefreshCw className="h-4 w-4 mr-2" />
             Check Status
