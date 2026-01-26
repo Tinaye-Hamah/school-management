@@ -1,0 +1,324 @@
+import jsPDF from "jspdf";
+import { format } from "date-fns";
+
+interface SchoolInfo {
+  name: string;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  logo_url?: string | null;
+  stamp_url?: string | null;
+}
+
+interface StudentInfo {
+  student_number: string;
+  first_name: string;
+  last_name: string;
+  class_name?: string;
+  parent_name?: string | null;
+}
+
+interface PaymentInfo {
+  receipt_number: string;
+  amount: number;
+  payment_date: string;
+  payment_method: string;
+  fee_name?: string;
+}
+
+interface BillInfo {
+  fee_name: string;
+  original_amount: number;
+  discount_amount: number;
+  final_amount: number;
+  paid_amount: number;
+  balance: number;
+}
+
+export async function generateReceiptPDF(
+  school: SchoolInfo,
+  student: StudentInfo,
+  payment: PaymentInfo
+): Promise<Blob> {
+  const doc = new jsPDF();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  let y = 20;
+
+  // Header with school name
+  doc.setFontSize(20);
+  doc.setFont("helvetica", "bold");
+  doc.text(school.name, pageWidth / 2, y, { align: "center" });
+  y += 8;
+
+  // School address
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  if (school.address) {
+    doc.text(school.address, pageWidth / 2, y, { align: "center" });
+    y += 5;
+  }
+  if (school.phone || school.email) {
+    const contactInfo = [school.phone, school.email].filter(Boolean).join(" | ");
+    doc.text(contactInfo, pageWidth / 2, y, { align: "center" });
+    y += 5;
+  }
+
+  y += 10;
+
+  // Receipt title
+  doc.setFontSize(16);
+  doc.setFont("helvetica", "bold");
+  doc.text("OFFICIAL RECEIPT", pageWidth / 2, y, { align: "center" });
+  y += 15;
+
+  // Receipt details box
+  doc.setDrawColor(200);
+  doc.setLineWidth(0.5);
+  doc.rect(15, y, pageWidth - 30, 80);
+
+  y += 10;
+  const leftCol = 25;
+  const rightCol = pageWidth / 2 + 10;
+
+  // Left column
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "bold");
+  doc.text("Receipt No:", leftCol, y);
+  doc.setFont("helvetica", "normal");
+  doc.text(payment.receipt_number || "N/A", leftCol + 35, y);
+  y += 8;
+
+  doc.setFont("helvetica", "bold");
+  doc.text("Date:", leftCol, y);
+  doc.setFont("helvetica", "normal");
+  doc.text(format(new Date(payment.payment_date), "d MMMM yyyy"), leftCol + 35, y);
+  y += 15;
+
+  doc.setFont("helvetica", "bold");
+  doc.text("Student Name:", leftCol, y);
+  doc.setFont("helvetica", "normal");
+  doc.text(`${student.first_name} ${student.last_name}`, leftCol + 35, y);
+  y += 8;
+
+  doc.setFont("helvetica", "bold");
+  doc.text("Student No:", leftCol, y);
+  doc.setFont("helvetica", "normal");
+  doc.text(student.student_number, leftCol + 35, y);
+  y += 8;
+
+  if (student.class_name) {
+    doc.setFont("helvetica", "bold");
+    doc.text("Class:", leftCol, y);
+    doc.setFont("helvetica", "normal");
+    doc.text(student.class_name, leftCol + 35, y);
+    y += 8;
+  }
+
+  y += 10;
+
+  // Payment details
+  doc.setFont("helvetica", "bold");
+  doc.text("Payment For:", leftCol, y);
+  doc.setFont("helvetica", "normal");
+  doc.text(payment.fee_name || "School Fees", leftCol + 35, y);
+  y += 8;
+
+  doc.setFont("helvetica", "bold");
+  doc.text("Amount Paid:", leftCol, y);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(14);
+  doc.text(`US$${payment.amount.toFixed(2)}`, leftCol + 35, y);
+  y += 8;
+
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "bold");
+  doc.text("Payment Method:", leftCol, y);
+  doc.setFont("helvetica", "normal");
+  doc.text(payment.payment_method.replace("_", " ").toUpperCase(), leftCol + 40, y);
+
+  y += 25;
+
+  // Footer
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "italic");
+  doc.text("This is a computer-generated receipt.", pageWidth / 2, y, { align: "center" });
+  y += 5;
+  doc.text("Thank you for your payment.", pageWidth / 2, y, { align: "center" });
+
+  return doc.output("blob");
+}
+
+export async function generateStatementPDF(
+  school: SchoolInfo,
+  student: StudentInfo,
+  bills: BillInfo[],
+  termName?: string
+): Promise<Blob> {
+  const doc = new jsPDF();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  let y = 20;
+
+  // Header
+  doc.setFontSize(20);
+  doc.setFont("helvetica", "bold");
+  doc.text(school.name, pageWidth / 2, y, { align: "center" });
+  y += 8;
+
+  if (school.address) {
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.text(school.address, pageWidth / 2, y, { align: "center" });
+    y += 5;
+  }
+  if (school.phone || school.email) {
+    const contactInfo = [school.phone, school.email].filter(Boolean).join(" | ");
+    doc.setFontSize(10);
+    doc.text(contactInfo, pageWidth / 2, y, { align: "center" });
+    y += 5;
+  }
+
+  y += 10;
+
+  // Statement title
+  doc.setFontSize(16);
+  doc.setFont("helvetica", "bold");
+  doc.text("STATEMENT OF ACCOUNT", pageWidth / 2, y, { align: "center" });
+  y += 8;
+
+  if (termName) {
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "normal");
+    doc.text(termName, pageWidth / 2, y, { align: "center" });
+    y += 5;
+  }
+
+  doc.setFontSize(10);
+  doc.text(`Generated: ${format(new Date(), "d MMMM yyyy")}`, pageWidth / 2, y, { align: "center" });
+  y += 15;
+
+  // Student info
+  doc.setFont("helvetica", "bold");
+  doc.text("Student:", 20, y);
+  doc.setFont("helvetica", "normal");
+  doc.text(`${student.first_name} ${student.last_name} (${student.student_number})`, 50, y);
+  y += 7;
+
+  if (student.class_name) {
+    doc.setFont("helvetica", "bold");
+    doc.text("Class:", 20, y);
+    doc.setFont("helvetica", "normal");
+    doc.text(student.class_name, 50, y);
+    y += 7;
+  }
+
+  if (student.parent_name) {
+    doc.setFont("helvetica", "bold");
+    doc.text("Parent:", 20, y);
+    doc.setFont("helvetica", "normal");
+    doc.text(student.parent_name, 50, y);
+    y += 7;
+  }
+
+  y += 10;
+
+  // Table header
+  const colX = [20, 80, 110, 140, 170];
+  doc.setFillColor(240, 240, 240);
+  doc.rect(15, y - 4, pageWidth - 30, 10, "F");
+  
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  doc.text("Fee Description", colX[0], y);
+  doc.text("Amount", colX[1], y);
+  doc.text("Discount", colX[2], y);
+  doc.text("Paid", colX[3], y);
+  doc.text("Balance", colX[4], y);
+  y += 12;
+
+  // Table rows
+  doc.setFont("helvetica", "normal");
+  let totalOriginal = 0;
+  let totalDiscount = 0;
+  let totalPaid = 0;
+  let totalBalance = 0;
+
+  for (const bill of bills) {
+    doc.text(bill.fee_name.substring(0, 30), colX[0], y);
+    doc.text(`$${bill.original_amount.toFixed(2)}`, colX[1], y);
+    doc.text(`$${bill.discount_amount.toFixed(2)}`, colX[2], y);
+    doc.text(`$${bill.paid_amount.toFixed(2)}`, colX[3], y);
+    doc.text(`$${bill.balance.toFixed(2)}`, colX[4], y);
+    
+    totalOriginal += bill.original_amount;
+    totalDiscount += bill.discount_amount;
+    totalPaid += bill.paid_amount;
+    totalBalance += bill.balance;
+    
+    y += 8;
+
+    // Check for page break
+    if (y > 260) {
+      doc.addPage();
+      y = 20;
+    }
+  }
+
+  // Totals row
+  y += 5;
+  doc.setDrawColor(100);
+  doc.line(15, y - 3, pageWidth - 15, y - 3);
+  
+  doc.setFont("helvetica", "bold");
+  doc.text("TOTALS", colX[0], y);
+  doc.text(`$${totalOriginal.toFixed(2)}`, colX[1], y);
+  doc.text(`$${totalDiscount.toFixed(2)}`, colX[2], y);
+  doc.text(`$${totalPaid.toFixed(2)}`, colX[3], y);
+  
+  // Highlight balance
+  if (totalBalance > 0) {
+    doc.setTextColor(180, 0, 0);
+  } else {
+    doc.setTextColor(0, 128, 0);
+  }
+  doc.text(`$${totalBalance.toFixed(2)}`, colX[4], y);
+  doc.setTextColor(0, 0, 0);
+
+  y += 15;
+
+  // Summary box
+  doc.setFillColor(245, 245, 245);
+  doc.rect(pageWidth - 85, y, 70, 25, "F");
+  
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(11);
+  doc.text("Balance Due:", pageWidth - 80, y + 10);
+  
+  if (totalBalance > 0) {
+    doc.setTextColor(180, 0, 0);
+  } else {
+    doc.setTextColor(0, 128, 0);
+  }
+  doc.setFontSize(14);
+  doc.text(`US$${totalBalance.toFixed(2)}`, pageWidth - 80, y + 20);
+  doc.setTextColor(0, 0, 0);
+
+  y += 40;
+
+  // Footer note
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "italic");
+  doc.text("Please make payment before the due date to avoid service interruption.", 20, y);
+
+  return doc.output("blob");
+}
+
+export function downloadPDF(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}

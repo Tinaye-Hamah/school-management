@@ -37,8 +37,10 @@ const adminLinks = [
   { href: "/admin/students", label: "Students", icon: Users },
   { href: "/admin/teachers", label: "Teachers", icon: GraduationCap },
   { href: "/admin/classes", label: "Classes", icon: BookOpen },
+  { href: "/admin/subjects", label: "Subjects", icon: FileText },
   { href: "/admin/finances", label: "Finances", icon: DollarSign },
   { href: "/admin/communication", label: "Communication", icon: MessageSquare },
+  { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
 const teacherLinks = [

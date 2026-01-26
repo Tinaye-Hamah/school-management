@@ -34,11 +34,12 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, DollarSign, Receipt, Loader2, Download } from "lucide-react";
+import { Plus, Search, Receipt, Loader2, Download, FileText, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { format } from "date-fns";
+import { generateReceiptPDF, generateStatementPDF, downloadPDF } from "@/utils/pdfGenerator";
 
 interface Payment {
   id: string;
@@ -50,6 +51,7 @@ interface Payment {
   status: string;
   notes: string | null;
   students?: { first_name: string; last_name: string; student_number: string };
+  fee_structures?: { name: string } | null;
 }
 
 interface FeeStructure {
@@ -66,17 +68,46 @@ interface Student {
   first_name: string;
   last_name: string;
   student_number: string;
+  parent_name: string | null;
+  parent_phone: string | null;
+  classes?: { name: string } | null;
+}
+
+interface StudentBill {
+  id: string;
+  student_id: string;
+  fee_structure_id: string | null;
+  original_amount: number;
+  discount_amount: number;
+  final_amount: number;
+  paid_amount: number;
+  balance: number;
+  status: string;
+  fee_structures?: { name: string } | null;
+}
+
+interface SchoolInfo {
+  name: string;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  logo_url: string | null;
+  stamp_url: string | null;
 }
 
 export default function AdminFinances() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [feeStructures, setFeeStructures] = useState<FeeStructure[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
+  const [school, setSchool] = useState<SchoolInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
   const [isFeeDialogOpen, setIsFeeDialogOpen] = useState(false);
+  const [isStatementDialogOpen, setIsStatementDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [generatingPDF, setGeneratingPDF] = useState<string | null>(null);
+  const [selectedStudentForStatement, setSelectedStudentForStatement] = useState<string>("");
 
   const [paymentForm, setPaymentForm] = useState({
     student_id: "",
@@ -102,9 +133,18 @@ export default function AdminFinances() {
     
     setLoading(true);
 
+    // Fetch school info
+    const { data: schoolData } = await supabase
+      .from("schools")
+      .select("name, address, phone, email, logo_url, stamp_url")
+      .eq("id", schoolId)
+      .maybeSingle();
+    
+    setSchool(schoolData);
+
     const { data: paymentsData } = await supabase
       .from("payments")
-      .select("*, students(first_name, last_name, student_number)")
+      .select("*, students(first_name, last_name, student_number), fee_structures(name)")
       .eq("school_id", schoolId)
       .order("payment_date", { ascending: false });
     
@@ -120,11 +160,12 @@ export default function AdminFinances() {
 
     const { data: studentsData } = await supabase
       .from("students")
-      .select("id, first_name, last_name, student_number")
+      .select("id, first_name, last_name, student_number, parent_name, parent_phone, classes!students_class_id_fkey(name)")
       .eq("school_id", schoolId)
+      .eq("status", "active")
       .order("first_name");
     
-    setStudents(studentsData || []);
+    setStudents((studentsData || []) as unknown as Student[]);
 
     setLoading(false);
   };
@@ -196,7 +237,110 @@ export default function AdminFinances() {
     }
   };
 
+  const downloadReceipt = async (payment: Payment) => {
+    if (!school) return;
+    
+    setGeneratingPDF(payment.id);
+
+    try {
+      const student = students.find(s => s.id === payment.student_id);
+      if (!student) throw new Error("Student not found");
+
+      const blob = await generateReceiptPDF(
+        school,
+        {
+          student_number: student.student_number,
+          first_name: student.first_name,
+          last_name: student.last_name,
+          class_name: student.classes?.name,
+          parent_name: student.parent_name,
+        },
+        {
+          receipt_number: payment.receipt_number || "N/A",
+          amount: payment.amount,
+          payment_date: payment.payment_date,
+          payment_method: payment.payment_method,
+          fee_name: payment.fee_structures?.name,
+        }
+      );
+
+      downloadPDF(blob, `Receipt-${payment.receipt_number || payment.id}.pdf`);
+      toast({ title: "Receipt downloaded" });
+    } catch (error: any) {
+      toast({ title: "Error generating receipt", description: error.message, variant: "destructive" });
+    } finally {
+      setGeneratingPDF(null);
+    }
+  };
+
+  const generateStudentStatement = async () => {
+    if (!school || !selectedStudentForStatement) return;
+    
+    setIsSubmitting(true);
+
+    try {
+      const student = students.find(s => s.id === selectedStudentForStatement);
+      if (!student) throw new Error("Student not found");
+
+      // Get student bills
+      const { data: bills } = await supabase
+        .from("student_bills")
+        .select("*, fee_structures(name)")
+        .eq("student_id", selectedStudentForStatement);
+
+      const billItems = (bills || []).map(bill => ({
+        fee_name: bill.fee_structures?.name || "School Fee",
+        original_amount: Number(bill.original_amount),
+        discount_amount: Number(bill.discount_amount),
+        final_amount: Number(bill.final_amount),
+        paid_amount: Number(bill.paid_amount),
+        balance: Number(bill.balance),
+      }));
+
+      // If no bills, create from payments
+      if (billItems.length === 0) {
+        const studentPayments = payments.filter(p => p.student_id === selectedStudentForStatement);
+        for (const payment of studentPayments) {
+          billItems.push({
+            fee_name: payment.fee_structures?.name || "Payment",
+            original_amount: payment.amount,
+            discount_amount: 0,
+            final_amount: payment.amount,
+            paid_amount: payment.amount,
+            balance: 0,
+          });
+        }
+      }
+
+      const blob = await generateStatementPDF(
+        school,
+        {
+          student_number: student.student_number,
+          first_name: student.first_name,
+          last_name: student.last_name,
+          class_name: student.classes?.name,
+          parent_name: student.parent_name,
+        },
+        billItems
+      );
+
+      downloadPDF(blob, `Statement-${student.student_number}.pdf`);
+      toast({ title: "Statement generated" });
+      setIsStatementDialogOpen(false);
+    } catch (error: any) {
+      toast({ title: "Error generating statement", description: error.message, variant: "destructive" });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const totalCollected = payments.reduce((sum, p) => sum + Number(p.amount), 0);
+
+  const filteredPayments = payments.filter(p => {
+    const studentName = `${p.students?.first_name} ${p.students?.last_name}`.toLowerCase();
+    return studentName.includes(searchTerm.toLowerCase()) || 
+           p.receipt_number?.toLowerCase().includes(searchTerm.toLowerCase());
+  });
 
   return (
     <DashboardLayout role="admin" userName="School Admin">
@@ -208,13 +352,51 @@ export default function AdminFinances() {
               Manage fee collection and financial records.
             </p>
           </div>
+          <Dialog open={isStatementDialogOpen} onOpenChange={setIsStatementDialogOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline">
+                <FileText className="h-4 w-4 mr-2" />
+                Generate Statement
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Generate Statement of Account</DialogTitle>
+                <DialogDescription>
+                  Select a student to generate their account statement.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="py-4">
+                <Label>Select Student</Label>
+                <Select value={selectedStudentForStatement} onValueChange={setSelectedStudentForStatement}>
+                  <SelectTrigger className="mt-2">
+                    <SelectValue placeholder="Search and select student" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {students.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.first_name} {s.last_name} ({s.student_number})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <DialogFooter>
+                <Button onClick={generateStudentStatement} disabled={!selectedStudentForStatement || isSubmitting}>
+                  {isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  <Download className="h-4 w-4 mr-2" />
+                  Generate PDF
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
 
         {/* Summary Cards */}
         <div className="grid gap-4 md:grid-cols-3">
           <div className="stat-card">
             <p className="text-sm text-muted-foreground">Total Collected</p>
-            <p className="text-3xl font-bold font-display text-success">US${totalCollected.toFixed(2)}</p>
+            <p className="text-3xl font-bold font-display text-green-600">US${totalCollected.toFixed(2)}</p>
           </div>
           <div className="stat-card">
             <p className="text-sm text-muted-foreground">Payments This Month</p>
@@ -302,7 +484,7 @@ export default function AdminFinances() {
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div className="grid gap-2">
-                          <Label>Amount *</Label>
+                          <Label>Amount (US$) *</Label>
                           <Input
                             type="number"
                             step="0.01"
@@ -357,33 +539,36 @@ export default function AdminFinances() {
                   <TableRow>
                     <TableHead>Receipt #</TableHead>
                     <TableHead>Student</TableHead>
+                    <TableHead>Fee Type</TableHead>
                     <TableHead>Amount</TableHead>
                     <TableHead>Method</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center py-8">
+                      <TableCell colSpan={8} className="text-center py-8">
                         <Loader2 className="h-6 w-6 animate-spin mx-auto" />
                       </TableCell>
                     </TableRow>
-                  ) : payments.length === 0 ? (
+                  ) : filteredPayments.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center py-8">
+                      <TableCell colSpan={8} className="text-center py-8">
                         <Receipt className="h-12 w-12 mx-auto text-muted-foreground mb-2" />
                         <p className="text-muted-foreground">No payments recorded</p>
                       </TableCell>
                     </TableRow>
                   ) : (
-                    payments.map((payment) => (
+                    filteredPayments.map((payment) => (
                       <TableRow key={payment.id}>
                         <TableCell className="font-mono text-sm">{payment.receipt_number}</TableCell>
                         <TableCell>
                           {payment.students?.first_name} {payment.students?.last_name}
                         </TableCell>
+                        <TableCell>{payment.fee_structures?.name || "-"}</TableCell>
                         <TableCell className="font-semibold">US${payment.amount}</TableCell>
                         <TableCell className="capitalize">{payment.payment_method.replace("_", " ")}</TableCell>
                         <TableCell>{format(new Date(payment.payment_date), "d MMM yyyy")}</TableCell>
@@ -391,6 +576,20 @@ export default function AdminFinances() {
                           <Badge variant={payment.status === "paid" ? "default" : "secondary"}>
                             {payment.status}
                           </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => downloadReceipt(payment)}
+                            disabled={generatingPDF === payment.id}
+                          >
+                            {generatingPDF === payment.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Download className="h-4 w-4" />
+                            )}
+                          </Button>
                         </TableCell>
                       </TableRow>
                     ))
@@ -433,7 +632,7 @@ export default function AdminFinances() {
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div className="grid gap-2">
-                          <Label>Amount *</Label>
+                          <Label>Amount (US$) *</Label>
                           <Input
                             type="number"
                             step="0.01"
@@ -455,16 +654,33 @@ export default function AdminFinances() {
                               <SelectItem value="once">Once</SelectItem>
                               <SelectItem value="monthly">Monthly</SelectItem>
                               <SelectItem value="term">Per Term</SelectItem>
-                              <SelectItem value="yearly">Yearly</SelectItem>
+                              <SelectItem value="annual">Annual</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
+                      </div>
+                      <div className="grid gap-2">
+                        <Label>Applicable To</Label>
+                        <Select
+                          value={feeForm.applicable_to}
+                          onValueChange={(v) => setFeeForm({ ...feeForm, applicable_to: v })}
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All Students</SelectItem>
+                            <SelectItem value="primary">Primary Only</SelectItem>
+                            <SelectItem value="secondary">Secondary Only</SelectItem>
+                            <SelectItem value="new">New Students Only</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
                     </div>
                     <DialogFooter>
                       <Button type="submit" disabled={isSubmitting}>
                         {isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                        Add Fee
+                        Create Fee Structure
                       </Button>
                     </DialogFooter>
                   </form>
@@ -474,23 +690,23 @@ export default function AdminFinances() {
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {feeStructures.map((fee) => (
-                <div key={fee.id} className="card-elevated p-6">
+                <div key={fee.id} className="card-elevated p-4">
                   <div className="flex items-start justify-between">
                     <div>
                       <h3 className="font-semibold">{fee.name}</h3>
                       <p className="text-sm text-muted-foreground">{fee.description || "No description"}</p>
                     </div>
-                    <DollarSign className="h-5 w-5 text-muted-foreground" />
+                    <Badge variant="outline" className="capitalize">{fee.frequency}</Badge>
                   </div>
-                  <div className="mt-4">
-                    <p className="text-2xl font-bold">${fee.amount}</p>
-                    <p className="text-sm text-muted-foreground capitalize">{fee.frequency}</p>
+                  <div className="mt-4 flex items-baseline justify-between">
+                    <span className="text-2xl font-bold">US${Number(fee.amount).toFixed(2)}</span>
+                    <span className="text-sm text-muted-foreground capitalize">{fee.applicable_to}</span>
                   </div>
                 </div>
               ))}
               {feeStructures.length === 0 && (
                 <div className="col-span-full text-center py-8">
-                  <DollarSign className="h-12 w-12 mx-auto text-muted-foreground mb-2" />
+                  <Receipt className="h-12 w-12 mx-auto text-muted-foreground mb-2" />
                   <p className="text-muted-foreground">No fee structures defined</p>
                 </div>
               )}
