@@ -28,10 +28,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Users, Edit, Trash2, Loader2 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Plus, Search, Users, Edit, Trash2, Loader2, Upload, FileDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { BulkStudentUpload } from "@/components/admin/BulkStudentUpload";
 
 interface Student {
   id: string;
@@ -44,6 +46,10 @@ interface Student {
   parent_phone: string | null;
   class_id: string | null;
   status: string;
+  is_beam: boolean;
+  is_scholarship: boolean;
+  scholarship_percentage: number;
+  balance: number;
   classes?: { name: string } | null;
 }
 
@@ -59,6 +65,7 @@ export default function AdminStudents() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
 
@@ -72,6 +79,9 @@ export default function AdminStudents() {
     parent_email: "",
     class_id: "",
     address: "",
+    is_beam: false,
+    is_scholarship: false,
+    scholarship_percentage: 0,
   });
 
   const { toast } = useToast();
@@ -84,14 +94,14 @@ export default function AdminStudents() {
     
     const { data: studentsData, error } = await supabase
       .from("students")
-      .select("*, classes(name)")
+      .select("*, classes!students_class_id_fkey(name)")
       .eq("school_id", schoolId)
       .order("created_at", { ascending: false });
 
     if (error) {
       console.error("Error:", error);
     } else {
-      setStudents(studentsData || []);
+      setStudents((studentsData || []) as unknown as Student[]);
     }
 
     const { data: classesData } = await supabase
@@ -125,8 +135,18 @@ export default function AdminStudents() {
         const { error } = await supabase
           .from("students")
           .update({
-            ...formData,
+            first_name: formData.first_name,
+            last_name: formData.last_name,
+            date_of_birth: formData.date_of_birth || null,
+            gender: formData.gender || null,
+            parent_name: formData.parent_name || null,
+            parent_phone: formData.parent_phone || null,
+            parent_email: formData.parent_email || null,
             class_id: formData.class_id || null,
+            address: formData.address || null,
+            is_beam: formData.is_beam,
+            is_scholarship: formData.is_scholarship,
+            scholarship_percentage: formData.is_scholarship ? formData.scholarship_percentage : 0,
           })
           .eq("id", editingStudent.id);
 
@@ -135,10 +155,20 @@ export default function AdminStudents() {
       } else {
         const studentNumber = await generateStudentNumber();
         const { error } = await supabase.from("students").insert({
-          ...formData,
           school_id: schoolId,
           student_number: studentNumber,
+          first_name: formData.first_name,
+          last_name: formData.last_name,
+          date_of_birth: formData.date_of_birth || null,
+          gender: formData.gender || null,
+          parent_name: formData.parent_name || null,
+          parent_phone: formData.parent_phone || null,
+          parent_email: formData.parent_email || null,
           class_id: formData.class_id || null,
+          address: formData.address || null,
+          is_beam: formData.is_beam,
+          is_scholarship: formData.is_scholarship,
+          scholarship_percentage: formData.is_scholarship ? formData.scholarship_percentage : 0,
         });
 
         if (error) throw error;
@@ -184,6 +214,9 @@ export default function AdminStudents() {
       parent_email: "",
       class_id: student.class_id || "",
       address: "",
+      is_beam: student.is_beam || false,
+      is_scholarship: student.is_scholarship || false,
+      scholarship_percentage: student.scholarship_percentage || 0,
     });
     setIsDialogOpen(true);
   };
@@ -199,6 +232,9 @@ export default function AdminStudents() {
       parent_email: "",
       class_id: "",
       address: "",
+      is_beam: false,
+      is_scholarship: false,
+      scholarship_percentage: 0,
     });
     setEditingStudent(null);
   };
@@ -210,6 +246,9 @@ export default function AdminStudents() {
       s.student_number.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const beamCount = students.filter(s => s.is_beam).length;
+  const scholarshipCount = students.filter(s => s.is_scholarship).length;
+
   return (
     <DashboardLayout role="admin" userName="School Admin">
       <div className="space-y-6">
@@ -220,122 +259,201 @@ export default function AdminStudents() {
               Manage student enrollment and records.
             </p>
           </div>
-          <Dialog open={isDialogOpen} onOpenChange={(open) => {
-            setIsDialogOpen(open);
-            if (!open) resetForm();
-          }}>
-            <DialogTrigger asChild>
-              <Button>
-                <Plus className="h-4 w-4 mr-2" />
-                Add Student
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-lg">
-              <form onSubmit={handleSubmit}>
-                <DialogHeader>
-                  <DialogTitle>
-                    {editingStudent ? "Edit Student" : "Add New Student"}
-                  </DialogTitle>
-                  <DialogDescription>
-                    Enter the student's information below.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="grid gap-4 py-4 max-h-[60vh] overflow-y-auto">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="grid gap-2">
-                      <Label>First Name *</Label>
-                      <Input
-                        value={formData.first_name}
-                        onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
-                        required
-                      />
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setIsBulkUploadOpen(true)}>
+              <Upload className="h-4 w-4 mr-2" />
+              Bulk Upload
+            </Button>
+            <Dialog open={isDialogOpen} onOpenChange={(open) => {
+              setIsDialogOpen(open);
+              if (!open) resetForm();
+            }}>
+              <DialogTrigger asChild>
+                <Button>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Student
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-lg">
+                <form onSubmit={handleSubmit}>
+                  <DialogHeader>
+                    <DialogTitle>
+                      {editingStudent ? "Edit Student" : "Add New Student"}
+                    </DialogTitle>
+                    <DialogDescription>
+                      Enter the student's information below.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4 max-h-[60vh] overflow-y-auto">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="grid gap-2">
+                        <Label>First Name *</Label>
+                        <Input
+                          value={formData.first_name}
+                          onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
+                          required
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label>Last Name *</Label>
+                        <Input
+                          value={formData.last_name}
+                          onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
+                          required
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="grid gap-2">
+                        <Label>Date of Birth</Label>
+                        <Input
+                          type="date"
+                          value={formData.date_of_birth}
+                          onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label>Gender</Label>
+                        <Select
+                          value={formData.gender}
+                          onValueChange={(v) => setFormData({ ...formData, gender: v })}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="male">Male</SelectItem>
+                            <SelectItem value="female">Female</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </div>
                     <div className="grid gap-2">
-                      <Label>Last Name *</Label>
-                      <Input
-                        value={formData.last_name}
-                        onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
-                        required
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="grid gap-2">
-                      <Label>Date of Birth</Label>
-                      <Input
-                        type="date"
-                        value={formData.date_of_birth}
-                        onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
-                      />
-                    </div>
-                    <div className="grid gap-2">
-                      <Label>Gender</Label>
+                      <Label>Class</Label>
                       <Select
-                        value={formData.gender}
-                        onValueChange={(v) => setFormData({ ...formData, gender: v })}
+                        value={formData.class_id}
+                        onValueChange={(v) => setFormData({ ...formData, class_id: v })}
                       >
                         <SelectTrigger>
-                          <SelectValue placeholder="Select" />
+                          <SelectValue placeholder="Select class" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="male">Male</SelectItem>
-                          <SelectItem value="female">Female</SelectItem>
+                          {classes.map((c) => (
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.name} ({c.grade_level})
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label>Class</Label>
-                    <Select
-                      value={formData.class_id}
-                      onValueChange={(v) => setFormData({ ...formData, class_id: v })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select class" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {classes.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.name} ({c.grade_level})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label>Parent/Guardian Name</Label>
-                    <Input
-                      value={formData.parent_name}
-                      onChange={(e) => setFormData({ ...formData, parent_name: e.target.value })}
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
                     <div className="grid gap-2">
-                      <Label>Parent Phone</Label>
+                      <Label>Parent/Guardian Name</Label>
                       <Input
-                        value={formData.parent_phone}
-                        onChange={(e) => setFormData({ ...formData, parent_phone: e.target.value })}
+                        value={formData.parent_name}
+                        onChange={(e) => setFormData({ ...formData, parent_name: e.target.value })}
                       />
                     </div>
-                    <div className="grid gap-2">
-                      <Label>Parent Email</Label>
-                      <Input
-                        type="email"
-                        value={formData.parent_email}
-                        onChange={(e) => setFormData({ ...formData, parent_email: e.target.value })}
-                      />
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="grid gap-2">
+                        <Label>Parent Phone</Label>
+                        <Input
+                          value={formData.parent_phone}
+                          onChange={(e) => setFormData({ ...formData, parent_phone: e.target.value })}
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label>Parent Email</Label>
+                        <Input
+                          type="email"
+                          value={formData.parent_email}
+                          onChange={(e) => setFormData({ ...formData, parent_email: e.target.value })}
+                        />
+                      </div>
+                    </div>
+
+                    {/* BEAM and Scholarship Section */}
+                    <div className="border rounded-lg p-4 space-y-4 bg-muted/50">
+                      <h4 className="font-medium">Financial Assistance</h4>
+                      <div className="flex items-center space-x-2">
+                        <Checkbox
+                          id="is_beam"
+                          checked={formData.is_beam}
+                          onCheckedChange={(checked) => setFormData({ 
+                            ...formData, 
+                            is_beam: checked as boolean,
+                            is_scholarship: checked ? false : formData.is_scholarship 
+                          })}
+                        />
+                        <Label htmlFor="is_beam" className="cursor-pointer">
+                          BEAM Student (100% tuition covered)
+                        </Label>
+                      </div>
+                      <div className="space-y-2">
+                        <div className="flex items-center space-x-2">
+                          <Checkbox
+                            id="is_scholarship"
+                            checked={formData.is_scholarship}
+                            onCheckedChange={(checked) => setFormData({ 
+                              ...formData, 
+                              is_scholarship: checked as boolean,
+                              is_beam: checked ? false : formData.is_beam
+                            })}
+                          />
+                          <Label htmlFor="is_scholarship" className="cursor-pointer">
+                            Scholarship Student
+                          </Label>
+                        </div>
+                        {formData.is_scholarship && (
+                          <div className="ml-6 grid gap-2">
+                            <Label>Scholarship Percentage</Label>
+                            <Input
+                              type="number"
+                              min="0"
+                              max="100"
+                              value={formData.scholarship_percentage}
+                              onChange={(e) => setFormData({ 
+                                ...formData, 
+                                scholarship_percentage: parseInt(e.target.value) || 0 
+                              })}
+                              placeholder="e.g., 50"
+                            />
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-                <DialogFooter>
-                  <Button type="submit" disabled={isSubmitting}>
-                    {isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                    {editingStudent ? "Update" : "Add Student"}
-                  </Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
+                  <DialogFooter>
+                    <Button type="submit" disabled={isSubmitting}>
+                      {isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                      {editingStudent ? "Update" : "Add Student"}
+                    </Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </div>
+
+        {/* Stats */}
+        <div className="grid gap-4 md:grid-cols-4">
+          <div className="stat-card">
+            <p className="text-sm text-muted-foreground">Total Students</p>
+            <p className="text-3xl font-bold font-display">{students.length}</p>
+          </div>
+          <div className="stat-card">
+            <p className="text-sm text-muted-foreground">Active</p>
+            <p className="text-3xl font-bold font-display text-green-600">
+              {students.filter(s => s.status === "active").length}
+            </p>
+          </div>
+          <div className="stat-card">
+            <p className="text-sm text-muted-foreground">BEAM Students</p>
+            <p className="text-3xl font-bold font-display text-blue-600">{beamCount}</p>
+          </div>
+          <div className="stat-card">
+            <p className="text-sm text-muted-foreground">Scholarship</p>
+            <p className="text-3xl font-bold font-display text-purple-600">{scholarshipCount}</p>
+          </div>
         </div>
 
         <div className="relative max-w-sm">
@@ -357,7 +475,7 @@ export default function AdminStudents() {
                 <TableHead>Class</TableHead>
                 <TableHead>Gender</TableHead>
                 <TableHead>Parent</TableHead>
-                <TableHead>Contact</TableHead>
+                <TableHead>Assistance</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -386,7 +504,15 @@ export default function AdminStudents() {
                     <TableCell>{student.classes?.name || "-"}</TableCell>
                     <TableCell className="capitalize">{student.gender || "-"}</TableCell>
                     <TableCell>{student.parent_name || "-"}</TableCell>
-                    <TableCell>{student.parent_phone || "-"}</TableCell>
+                    <TableCell>
+                      {student.is_beam && (
+                        <Badge className="bg-blue-600">BEAM</Badge>
+                      )}
+                      {student.is_scholarship && (
+                        <Badge className="bg-purple-600">{student.scholarship_percentage}%</Badge>
+                      )}
+                      {!student.is_beam && !student.is_scholarship && "-"}
+                    </TableCell>
                     <TableCell>
                       <Badge variant={student.status === "active" ? "default" : "secondary"}>
                         {student.status}
@@ -409,6 +535,13 @@ export default function AdminStudents() {
           </Table>
         </div>
       </div>
+
+      <BulkStudentUpload
+        open={isBulkUploadOpen}
+        onOpenChange={setIsBulkUploadOpen}
+        classes={classes}
+        onSuccess={fetchData}
+      />
     </DashboardLayout>
   );
 }

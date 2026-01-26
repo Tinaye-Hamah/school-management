@@ -25,8 +25,10 @@ import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminStudents from "./pages/admin/AdminStudents";
 import AdminTeachers from "./pages/admin/AdminTeachers";
 import AdminClasses from "./pages/admin/AdminClasses";
+import AdminSubjects from "./pages/admin/AdminSubjects";
 import AdminFinances from "./pages/admin/AdminFinances";
 import AdminCommunication from "./pages/admin/AdminCommunication";
+import AdminSettings from "./pages/admin/AdminSettings";
 
 // Teacher pages
 import TeacherDashboard from "./pages/teacher/TeacherDashboard";
@@ -130,6 +132,22 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={["admin"]}>
                   <AdminCommunication />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/subjects"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AdminSubjects />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/settings"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AdminSettings />
                 </ProtectedRoute>
               }
             />
