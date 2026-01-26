@@ -43,7 +43,8 @@ export default function Auth() {
           .eq("user_id", user.id)
           .maybeSingle();
 
-        if (data) {
+        // Only redirect to pending page if status is actually "pending"
+        if (data && data.status === "pending") {
           setHasPendingRegistration(true);
           navigate("/pending-approval", { replace: true });
         }

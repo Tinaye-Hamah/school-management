@@ -11,7 +11,7 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
-  const { user, loading, currentRole, isSuperuser, isAdmin, isTeacher, isSchoolRestricted } = useAuth();
+  const { user, loading, currentRole, isSuperuser, isAdmin, isTeacher, isSchoolRestricted, isPendingApproval } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -27,6 +27,11 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
 
   if (!user) {
     return <Navigate to="/auth" state={{ from: location }} replace />;
+  }
+
+  // Redirect pending users to pending approval page
+  if (isPendingApproval && !isSuperuser) {
+    return <Navigate to="/pending-approval" replace />;
   }
 
   // Check if school subscription is restricted (for non-superusers)
