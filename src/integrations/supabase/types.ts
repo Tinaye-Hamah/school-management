@@ -567,9 +567,12 @@ export type Database = {
           level: Database["public"]["Enums"]["school_level"]
           logo_url: string | null
           max_students: number | null
+          motto: string | null
           name: string
           phone: string | null
           principal_name: string | null
+          sms_quota: number | null
+          sms_used: number | null
           stamp_url: string | null
           subscription_expires_at: string | null
           subscription_status: Database["public"]["Enums"]["subscription_status"]
@@ -584,9 +587,12 @@ export type Database = {
           level?: Database["public"]["Enums"]["school_level"]
           logo_url?: string | null
           max_students?: number | null
+          motto?: string | null
           name: string
           phone?: string | null
           principal_name?: string | null
+          sms_quota?: number | null
+          sms_used?: number | null
           stamp_url?: string | null
           subscription_expires_at?: string | null
           subscription_status?: Database["public"]["Enums"]["subscription_status"]
@@ -601,9 +607,12 @@ export type Database = {
           level?: Database["public"]["Enums"]["school_level"]
           logo_url?: string | null
           max_students?: number | null
+          motto?: string | null
           name?: string
           phone?: string | null
           principal_name?: string | null
+          sms_quota?: number | null
+          sms_used?: number | null
           stamp_url?: string | null
           subscription_expires_at?: string | null
           subscription_status?: Database["public"]["Enums"]["subscription_status"]
@@ -926,6 +935,50 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "subscriptions_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teacher_messages: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          school_id: string
+          send_sms: boolean | null
+          sender_id: string
+          sms_sent_at: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          school_id: string
+          send_sms?: boolean | null
+          sender_id: string
+          sms_sent_at?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          school_id?: string
+          send_sms?: boolean | null
+          sender_id?: string
+          sms_sent_at?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_messages_school_id_fkey"
             columns: ["school_id"]
             isOneToOne: false
             referencedRelation: "schools"

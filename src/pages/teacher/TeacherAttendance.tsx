@@ -18,12 +18,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ClipboardCheck, Loader2, Save, Check, X, Clock, AlertCircle } from "lucide-react";
+import { ClipboardCheck, Loader2, Save, Check, X, Clock, AlertCircle, BookOpen, FileText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { format } from "date-fns";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, Link } from "react-router-dom";
 
 interface Class {
   id: string;
@@ -38,16 +38,19 @@ interface Student {
   student_number: string;
 }
 
-type AttendanceStatus = "present" | "absent" | "late" | "excused";
-
-interface AttendanceRecord {
-  student_id: string;
-  status: AttendanceStatus;
+interface SchemeBook {
+  id: string;
+  subject: string;
+  topic: string;
+  week_number: number;
 }
+
+type AttendanceStatus = "present" | "absent" | "late" | "excused";
 
 export default function TeacherAttendance() {
   const [classes, setClasses] = useState<Class[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
+  const [schemeBooks, setSchemeBooks] = useState<SchemeBook[]>([]);
   const [selectedClass, setSelectedClass] = useState<string>("");
   const [selectedDate, setSelectedDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [attendance, setAttendance] = useState<Record<string, AttendanceStatus>>({});
@@ -63,18 +66,47 @@ export default function TeacherAttendance() {
     const fetchClasses = async () => {
       if (!user || !schoolId) return;
       
-      const { data } = await supabase
+      // Fetch classes where teacher is assigned (via class_teachers or direct teacher_id)
+      const { data: classTeacherData } = await supabase
+        .from("class_teachers")
+        .select("class_id")
+        .eq("teacher_id", user.id);
+
+      const classIds = classTeacherData?.map(ct => ct.class_id) || [];
+
+      // Also check direct teacher_id assignment
+      const { data: directClasses } = await supabase
         .from("classes")
         .select("id, name, grade_level")
         .eq("school_id", schoolId)
         .eq("teacher_id", user.id);
 
-      setClasses(data || []);
+      // Fetch classes from class_teachers
+      let assignedClasses: Class[] = [];
+      if (classIds.length > 0) {
+        const { data } = await supabase
+          .from("classes")
+          .select("id, name, grade_level")
+          .in("id", classIds);
+        assignedClasses = data || [];
+      }
+
+      // Merge and deduplicate
+      const allClasses = [...(directClasses || []), ...assignedClasses];
+      const uniqueClasses = allClasses.filter((cls, index, self) =>
+        index === self.findIndex(c => c.id === cls.id)
+      );
+
+      setClasses(uniqueClasses);
       
-      // Check for class param in URL
-      const classParam = searchParams.get("class");
-      if (classParam && data?.find(c => c.id === classParam)) {
-        setSelectedClass(classParam);
+      // Auto-select first class if available
+      if (uniqueClasses.length > 0) {
+        const classParam = searchParams.get("class");
+        if (classParam && uniqueClasses.find(c => c.id === classParam)) {
+          setSelectedClass(classParam);
+        } else {
+          setSelectedClass(uniqueClasses[0].id);
+        }
       }
       
       setLoading(false);
@@ -82,6 +114,25 @@ export default function TeacherAttendance() {
 
     fetchClasses();
   }, [user, schoolId, searchParams]);
+
+  // Fetch scheme books for the selected class
+  useEffect(() => {
+    const fetchSchemeBooks = async () => {
+      if (!selectedClass || !user) return;
+
+      const { data } = await supabase
+        .from("scheme_books")
+        .select("id, subject, topic, week_number")
+        .eq("class_id", selectedClass)
+        .eq("teacher_id", user.id)
+        .order("week_number", { ascending: false })
+        .limit(5);
+
+      setSchemeBooks(data || []);
+    };
+
+    fetchSchemeBooks();
+  }, [selectedClass, user]);
 
   useEffect(() => {
     const fetchStudentsAndAttendance = async () => {
@@ -186,6 +237,8 @@ export default function TeacherAttendance() {
     excused: Object.values(attendance).filter((s) => s === "excused").length,
   };
 
+  const selectedClassInfo = classes.find(c => c.id === selectedClass);
+
   return (
     <DashboardLayout role="teacher" userName="Teacher">
       <div className="space-y-6">
@@ -195,6 +248,49 @@ export default function TeacherAttendance() {
             Mark daily attendance for your classes.
           </p>
         </div>
+
+        {/* Class Info Card */}
+        {selectedClassInfo && (
+          <div className="grid gap-4 md:grid-cols-2">
+            <Card className="border-primary/20 bg-primary/5">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium flex items-center gap-2">
+                  <BookOpen className="h-4 w-4" />
+                  Assigned Class
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-bold">{selectedClassInfo.name}</p>
+                <p className="text-sm text-muted-foreground">{selectedClassInfo.grade_level}</p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-secondary/20 bg-secondary/5">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium flex items-center gap-2">
+                  <FileText className="h-4 w-4" />
+                  Recent Scheme Books
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {schemeBooks.length > 0 ? (
+                  <div className="space-y-1">
+                    {schemeBooks.slice(0, 3).map((sb) => (
+                      <div key={sb.id} className="text-sm">
+                        <span className="font-medium">Week {sb.week_number}</span>: {sb.subject} - {sb.topic}
+                      </div>
+                    ))}
+                    <Link to="/teacher/schemes" className="text-xs text-primary hover:underline">
+                      View all scheme books →
+                    </Link>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No scheme books yet</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
 
         {/* Controls */}
         <div className="flex flex-wrap gap-4">
@@ -261,7 +357,14 @@ export default function TeacherAttendance() {
         )}
 
         {/* Attendance Table */}
-        {!selectedClass ? (
+        {classes.length === 0 && !loading ? (
+          <Card>
+            <CardContent className="py-12 text-center">
+              <ClipboardCheck className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+              <p className="text-muted-foreground">No classes assigned to you yet</p>
+            </CardContent>
+          </Card>
+        ) : !selectedClass ? (
           <Card>
             <CardContent className="py-12 text-center">
               <ClipboardCheck className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
