@@ -21,10 +21,30 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, GraduationCap, Edit, Trash2, Loader2 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Plus, Search, GraduationCap, Edit, Trash2, Loader2, BookText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+
+interface Subject {
+  id: string;
+  name: string;
+  code: string | null;
+}
+
+interface TeacherSubject {
+  id: string;
+  subject_id: string;
+  subject?: Subject;
+}
+
+interface AssignedClass {
+  id: string;
+  name: string;
+  grade_level: string;
+  is_primary: boolean;
+}
 
 interface Teacher {
   id: string;
@@ -34,10 +54,13 @@ interface Teacher {
   qualification: string | null;
   status: string;
   profiles?: { full_name: string; email: string; phone: string | null } | null;
+  teacher_subjects?: TeacherSubject[];
+  assigned_classes?: AssignedClass[];
 }
 
 export default function AdminTeachers() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -51,10 +74,25 @@ export default function AdminTeachers() {
     employee_number: "",
     subject_specialization: "",
     qualification: "",
+    selected_subjects: [] as string[],
   });
 
   const { toast } = useToast();
   const { schoolId } = useAuth();
+
+  const fetchSubjects = async () => {
+    if (!schoolId) return;
+    
+    const { data, error } = await supabase
+      .from("subjects")
+      .select("id, name, code")
+      .eq("school_id", schoolId)
+      .order("name");
+
+    if (!error && data) {
+      setSubjects(data);
+    }
+  };
 
   const fetchTeachers = async () => {
     if (!schoolId) return;
@@ -75,25 +113,77 @@ export default function AdminTeachers() {
       return;
     }
 
-    // Fetch profiles for each teacher
+    // Fetch profiles, subjects, and classes for each teacher
     if (teachersData && teachersData.length > 0) {
       const userIds = teachersData.map(t => t.user_id);
-      const { data: profilesData, error: profilesError } = await supabase
+      const teacherIds = teachersData.map(t => t.id);
+      
+      // Fetch profiles
+      const { data: profilesData } = await supabase
         .from("profiles")
         .select("user_id, full_name, email, phone")
         .in("user_id", userIds);
 
-      if (profilesError) {
-        console.error("Error fetching profiles:", profilesError);
-      }
+      // Fetch teacher subjects
+      const { data: teacherSubjectsData } = await supabase
+        .from("teacher_subjects")
+        .select("id, teacher_id, subject_id")
+        .in("teacher_id", teacherIds);
 
-      // Map profiles to teachers
-      const teachersWithProfiles = teachersData.map(teacher => ({
-        ...teacher,
-        profiles: profilesData?.find(p => p.user_id === teacher.user_id) || null
-      }));
+      // Fetch subject details
+      const subjectIds = teacherSubjectsData?.map(ts => ts.subject_id) || [];
+      const { data: subjectDetails } = subjectIds.length > 0 
+        ? await supabase
+            .from("subjects")
+            .select("id, name, code")
+            .in("id", subjectIds)
+        : { data: [] };
 
-      setTeachers(teachersWithProfiles as Teacher[]);
+      // Fetch class assignments
+      const { data: classTeachersData } = await supabase
+        .from("class_teachers")
+        .select("teacher_id, class_id, is_primary")
+        .in("teacher_id", teacherIds);
+
+      const classIds = classTeachersData?.map(ct => ct.class_id) || [];
+      const { data: classDetails } = classIds.length > 0
+        ? await supabase
+            .from("classes")
+            .select("id, name, grade_level")
+            .in("id", classIds)
+        : { data: [] };
+
+      // Map all data to teachers
+      const teachersWithDetails = teachersData.map(teacher => {
+        const teacherSubjects = teacherSubjectsData
+          ?.filter(ts => ts.teacher_id === teacher.id)
+          .map(ts => ({
+            ...ts,
+            subject: subjectDetails?.find(s => s.id === ts.subject_id)
+          })) || [];
+
+        const assignedClasses = classTeachersData
+          ?.filter(ct => ct.teacher_id === teacher.id)
+          .map(ct => {
+            const classInfo = classDetails?.find(c => c.id === ct.class_id);
+            return classInfo ? {
+              id: classInfo.id,
+              name: classInfo.name,
+              grade_level: classInfo.grade_level,
+              is_primary: ct.is_primary
+            } : null;
+          })
+          .filter(Boolean) as AssignedClass[] || [];
+
+        return {
+          ...teacher,
+          profiles: profilesData?.find(p => p.user_id === teacher.user_id) || null,
+          teacher_subjects: teacherSubjects,
+          assigned_classes: assignedClasses,
+        };
+      });
+
+      setTeachers(teachersWithDetails as Teacher[]);
     } else {
       setTeachers([]);
     }
@@ -102,6 +192,7 @@ export default function AdminTeachers() {
   };
 
   useEffect(() => {
+    fetchSubjects();
     fetchTeachers();
   }, [schoolId]);
 
@@ -124,10 +215,33 @@ export default function AdminTeachers() {
           .eq("id", editingTeacher.id);
 
         if (error) throw error;
+
+        // Update subject assignments
+        // First, remove existing assignments
+        await supabase
+          .from("teacher_subjects")
+          .delete()
+          .eq("teacher_id", editingTeacher.id);
+
+        // Then add new assignments
+        if (formData.selected_subjects.length > 0) {
+          const subjectsToInsert = formData.selected_subjects.map(subjectId => ({
+            teacher_id: editingTeacher.id,
+            subject_id: subjectId,
+          }));
+
+          const { error: subjectError } = await supabase
+            .from("teacher_subjects")
+            .insert(subjectsToInsert);
+
+          if (subjectError) {
+            console.error("Error assigning subjects:", subjectError);
+          }
+        }
+
         toast({ title: "Teacher updated successfully" });
       } else {
         // For new teachers, we create a signup invitation
-        // In a real app, you'd send an email invite
         toast({
           title: "Teacher invitation",
           description: "Please ask the teacher to sign up with their email, then you can assign them here.",
@@ -170,6 +284,7 @@ export default function AdminTeachers() {
       employee_number: teacher.employee_number || "",
       subject_specialization: teacher.subject_specialization || "",
       qualification: teacher.qualification || "",
+      selected_subjects: teacher.teacher_subjects?.map(ts => ts.subject_id) || [],
     });
     setIsDialogOpen(true);
   };
@@ -182,8 +297,18 @@ export default function AdminTeachers() {
       employee_number: "",
       subject_specialization: "",
       qualification: "",
+      selected_subjects: [],
     });
     setEditingTeacher(null);
+  };
+
+  const toggleSubject = (subjectId: string) => {
+    setFormData(prev => ({
+      ...prev,
+      selected_subjects: prev.selected_subjects.includes(subjectId)
+        ? prev.selected_subjects.filter(id => id !== subjectId)
+        : [...prev.selected_subjects, subjectId]
+    }));
   };
 
   const filteredTeachers = teachers.filter((t) => {
@@ -202,7 +327,7 @@ export default function AdminTeachers() {
           <div>
             <h1 className="font-display text-3xl font-bold">Teachers</h1>
             <p className="text-muted-foreground mt-1">
-              Manage teaching staff and their assignments.
+              Manage teaching staff and their subject assignments.
             </p>
           </div>
           <Dialog open={isDialogOpen} onOpenChange={(open) => {
@@ -215,7 +340,7 @@ export default function AdminTeachers() {
                 Add Teacher
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-w-lg">
               <form onSubmit={handleSubmit}>
                 <DialogHeader>
                   <DialogTitle>
@@ -223,11 +348,11 @@ export default function AdminTeachers() {
                   </DialogTitle>
                   <DialogDescription>
                     {editingTeacher
-                      ? "Update teacher information."
+                      ? "Update teacher information and subject assignments."
                       : "Teachers need to sign up first, then you can update their details here."}
                   </DialogDescription>
                 </DialogHeader>
-                <div className="grid gap-4 py-4">
+                <div className="grid gap-4 py-4 max-h-[60vh] overflow-y-auto">
                   {editingTeacher && (
                     <>
                       <div className="grid gap-2">
@@ -245,7 +370,7 @@ export default function AdminTeachers() {
                     <Input
                       value={formData.employee_number}
                       onChange={(e) => setFormData({ ...formData, employee_number: e.target.value })}
-                      placeholder="e.g., EMP-001"
+                      placeholder="Auto-generated if left empty"
                     />
                   </div>
                   <div className="grid gap-2">
@@ -264,6 +389,65 @@ export default function AdminTeachers() {
                       placeholder="e.g., B.Ed, M.Ed"
                     />
                   </div>
+
+                  {/* Subject Assignment Section */}
+                  {editingTeacher && (
+                    <div className="grid gap-2">
+                      <Label className="flex items-center gap-2">
+                        <BookText className="h-4 w-4" />
+                        Assign Subjects
+                      </Label>
+                      <p className="text-xs text-muted-foreground">
+                        Select subjects this teacher can teach.
+                      </p>
+                      <div className="max-h-40 overflow-y-auto border rounded-md p-2 space-y-2">
+                        {subjects.length === 0 ? (
+                          <p className="text-sm text-muted-foreground text-center py-2">
+                            No subjects available. Add subjects first.
+                          </p>
+                        ) : (
+                          subjects.map((subject) => (
+                            <div key={subject.id} className="flex items-center space-x-2">
+                              <Checkbox
+                                id={`subject-${subject.id}`}
+                                checked={formData.selected_subjects.includes(subject.id)}
+                                onCheckedChange={() => toggleSubject(subject.id)}
+                              />
+                              <label htmlFor={`subject-${subject.id}`} className="text-sm cursor-pointer flex-1">
+                                {subject.name}
+                                {subject.code && (
+                                  <span className="text-muted-foreground ml-2 font-mono text-xs">
+                                    ({subject.code})
+                                  </span>
+                                )}
+                              </label>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Assigned Classes (Read-only) */}
+                  {editingTeacher && editingTeacher.assigned_classes && editingTeacher.assigned_classes.length > 0 && (
+                    <div className="grid gap-2">
+                      <Label>Assigned Classes</Label>
+                      <div className="flex flex-wrap gap-1 p-2 border rounded-md bg-muted/50">
+                        {editingTeacher.assigned_classes.map((cls) => (
+                          <Badge 
+                            key={cls.id} 
+                            variant={cls.is_primary ? "default" : "secondary"}
+                          >
+                            {cls.name} ({cls.grade_level})
+                            {cls.is_primary && " ★"}
+                          </Badge>
+                        ))}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Manage class assignments from the Classes page.
+                      </p>
+                    </div>
+                  )}
                 </div>
                 <DialogFooter>
                   <Button type="submit" disabled={isSubmitting}>
@@ -293,8 +477,8 @@ export default function AdminTeachers() {
                 <TableHead>Employee #</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Email</TableHead>
-                <TableHead>Subject</TableHead>
-                <TableHead>Qualification</TableHead>
+                <TableHead>Subjects</TableHead>
+                <TableHead>Classes</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -326,8 +510,46 @@ export default function AdminTeachers() {
                       {teacher.profiles?.full_name || "N/A"}
                     </TableCell>
                     <TableCell>{teacher.profiles?.email || "-"}</TableCell>
-                    <TableCell>{teacher.subject_specialization || "-"}</TableCell>
-                    <TableCell>{teacher.qualification || "-"}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1">
+                        {teacher.teacher_subjects && teacher.teacher_subjects.length > 0 ? (
+                          teacher.teacher_subjects.slice(0, 2).map((ts) => (
+                            <Badge key={ts.id} variant="outline" className="text-xs">
+                              {ts.subject?.code || ts.subject?.name || "Unknown"}
+                            </Badge>
+                          ))
+                        ) : (
+                          <span className="text-muted-foreground text-sm">None</span>
+                        )}
+                        {teacher.teacher_subjects && teacher.teacher_subjects.length > 2 && (
+                          <Badge variant="outline" className="text-xs">
+                            +{teacher.teacher_subjects.length - 2}
+                          </Badge>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1">
+                        {teacher.assigned_classes && teacher.assigned_classes.length > 0 ? (
+                          teacher.assigned_classes.slice(0, 2).map((cls) => (
+                            <Badge 
+                              key={cls.id} 
+                              variant={cls.is_primary ? "default" : "secondary"} 
+                              className="text-xs"
+                            >
+                              {cls.name}
+                            </Badge>
+                          ))
+                        ) : (
+                          <span className="text-muted-foreground text-sm">None</span>
+                        )}
+                        {teacher.assigned_classes && teacher.assigned_classes.length > 2 && (
+                          <Badge variant="outline" className="text-xs">
+                            +{teacher.assigned_classes.length - 2}
+                          </Badge>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell>
                       <Badge variant={teacher.status === "active" ? "default" : "secondary"}>
                         {teacher.status}

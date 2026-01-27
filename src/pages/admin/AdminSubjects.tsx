@@ -35,11 +35,10 @@ interface Subject {
   grade_levels: string[] | null;
 }
 
-const gradeOptions = [
-  "ECD A", "ECD B", 
-  "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6", "Grade 7",
-  "Form 1", "Form 2", "Form 3", "Form 4", "Form 5", "Form 6"
-];
+type SchoolLevel = "primary" | "secondary" | "combined";
+
+const PRIMARY_GRADES = ["ECD A", "ECD B", "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6", "Grade 7"];
+const SECONDARY_GRADES = ["Form 1", "Form 2", "Form 3", "Form 4", "Form 5", "Form 6"];
 
 export default function AdminSubjects() {
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -48,6 +47,7 @@ export default function AdminSubjects() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
+  const [schoolLevel, setSchoolLevel] = useState<SchoolLevel>("combined");
 
   const [formData, setFormData] = useState({
     name: "",
@@ -58,6 +58,20 @@ export default function AdminSubjects() {
 
   const { toast } = useToast();
   const { schoolId } = useAuth();
+
+  const fetchSchoolLevel = async () => {
+    if (!schoolId) return;
+    
+    const { data, error } = await supabase
+      .from("schools")
+      .select("level")
+      .eq("id", schoolId)
+      .single();
+
+    if (!error && data) {
+      setSchoolLevel(data.level as SchoolLevel);
+    }
+  };
 
   const fetchSubjects = async () => {
     if (!schoolId) return;
@@ -78,8 +92,21 @@ export default function AdminSubjects() {
   };
 
   useEffect(() => {
+    fetchSchoolLevel();
     fetchSubjects();
   }, [schoolId]);
+
+  const getGradeOptions = () => {
+    switch (schoolLevel) {
+      case "primary":
+        return PRIMARY_GRADES;
+      case "secondary":
+        return SECONDARY_GRADES;
+      case "combined":
+      default:
+        return [...PRIMARY_GRADES, ...SECONDARY_GRADES];
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,10 +129,11 @@ export default function AdminSubjects() {
         if (error) throw error;
         toast({ title: "Subject updated successfully" });
       } else {
+        // When creating, leave code null/empty to trigger auto-generation
         const { error } = await supabase.from("subjects").insert({
           school_id: schoolId,
           name: formData.name,
-          code: formData.code || null,
+          code: formData.code || null, // Will be auto-generated if null/empty
           description: formData.description || null,
           grade_levels: formData.grade_levels,
         });
@@ -184,7 +212,7 @@ export default function AdminSubjects() {
           <div>
             <h1 className="font-display text-3xl font-bold">Subjects</h1>
             <p className="text-muted-foreground mt-1">
-              Manage subjects taught at your school.
+              Manage subjects taught at your school. Codes are auto-generated.
             </p>
           </div>
           <Dialog open={isDialogOpen} onOpenChange={(open) => {
@@ -204,7 +232,9 @@ export default function AdminSubjects() {
                     {editingSubject ? "Edit Subject" : "Add New Subject"}
                   </DialogTitle>
                   <DialogDescription>
-                    Configure the subject details below.
+                    {editingSubject 
+                      ? "Update the subject details below."
+                      : "Subject codes are auto-generated based on the name."}
                   </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4 max-h-[60vh] overflow-y-auto">
@@ -219,12 +249,19 @@ export default function AdminSubjects() {
                       />
                     </div>
                     <div className="grid gap-2">
-                      <Label>Code</Label>
+                      <Label>Code {editingSubject ? "" : "(Auto-generated)"}</Label>
                       <Input
                         value={formData.code}
                         onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                        placeholder="e.g., MATH"
+                        placeholder={editingSubject ? "e.g., MATH" : "Leave empty for auto"}
+                        disabled={!editingSubject}
+                        className={!editingSubject ? "bg-muted" : ""}
                       />
+                      {!editingSubject && (
+                        <p className="text-xs text-muted-foreground">
+                          Generated from subject name
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="grid gap-2">
@@ -237,8 +274,13 @@ export default function AdminSubjects() {
                   </div>
                   <div className="grid gap-2">
                     <Label>Applicable Grade Levels</Label>
+                    <p className="text-xs text-muted-foreground">
+                      {schoolLevel === "primary" && "Showing primary levels only"}
+                      {schoolLevel === "secondary" && "Showing secondary levels only"}
+                      {schoolLevel === "combined" && "Showing all levels"}
+                    </p>
                     <div className="grid grid-cols-3 gap-2 max-h-48 overflow-y-auto p-2 border rounded-md">
-                      {gradeOptions.map((grade) => (
+                      {getGradeOptions().map((grade) => (
                         <div key={grade} className="flex items-center space-x-2">
                           <Checkbox
                             id={grade}
