@@ -28,10 +28,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Building2, Edit, Trash2, Loader2, Copy, Key, Ban, CheckCircle } from "lucide-react";
+import { Plus, Search, Building2, Edit, Trash2, Loader2, Copy, Ban, CheckCircle, MessageSquare } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/hooks/useAuth";
 
 interface School {
   id: string;
@@ -45,6 +44,8 @@ interface School {
   max_students: number;
   created_at: string;
   invite_code: string | null;
+  sms_quota: number | null;
+  sms_used: number | null;
 }
 
 export default function SuperuserSchools() {
@@ -52,8 +53,11 @@ export default function SuperuserSchools() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isSmsDialogOpen, setIsSmsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingSchool, setEditingSchool] = useState<School | null>(null);
+  const [smsSchool, setSmsSchool] = useState<School | null>(null);
+  const [smsQuota, setSmsQuota] = useState(100);
   
   // Form state
   const [formData, setFormData] = useState({
@@ -67,7 +71,6 @@ export default function SuperuserSchools() {
   });
 
   const { toast } = useToast();
-  const { user } = useAuth();
 
   const fetchSchools = async () => {
     setLoading(true);
@@ -164,6 +167,38 @@ export default function SuperuserSchools() {
     setIsDialogOpen(true);
   };
 
+  const handleSmsQuotaEdit = (school: School) => {
+    setSmsSchool(school);
+    setSmsQuota(school.sms_quota || 100);
+    setIsSmsDialogOpen(true);
+  };
+
+  const handleSmsQuotaSave = async () => {
+    if (!smsSchool) return;
+    setIsSubmitting(true);
+
+    try {
+      const { error } = await supabase
+        .from("schools")
+        .update({ sms_quota: smsQuota })
+        .eq("id", smsSchool.id);
+
+      if (error) throw error;
+      toast({ title: "SMS quota updated successfully" });
+      setIsSmsDialogOpen(false);
+      setSmsSchool(null);
+      fetchSchools();
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const resetForm = () => {
     setFormData({
       name: "",
@@ -192,6 +227,20 @@ export default function SuperuserSchools() {
       suspended: "destructive",
     };
     return <Badge variant={variants[status] || "outline"}>{status}</Badge>;
+  };
+
+  const getSmsStatusBadge = (school: School) => {
+    const quota = school.sms_quota || 100;
+    const used = school.sms_used || 0;
+    const remaining = quota - used;
+    const percentage = (used / quota) * 100;
+
+    if (remaining <= 0) {
+      return <Badge variant="destructive">Exhausted</Badge>;
+    } else if (percentage >= 80) {
+      return <Badge variant="secondary">{remaining} left</Badge>;
+    }
+    return <Badge variant="outline">{remaining} left</Badge>;
   };
 
   const copyInviteCode = (code: string) => {
@@ -358,6 +407,42 @@ export default function SuperuserSchools() {
           </Dialog>
         </div>
 
+        {/* SMS Quota Dialog */}
+        <Dialog open={isSmsDialogOpen} onOpenChange={setIsSmsDialogOpen}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle>Set SMS Quota</DialogTitle>
+              <DialogDescription>
+                Set the monthly SMS quota for {smsSchool?.name}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label>Current Usage</Label>
+                <p className="text-sm text-muted-foreground">
+                  {smsSchool?.sms_used || 0} of {smsSchool?.sms_quota || 100} SMS used
+                </p>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="smsQuota">New SMS Quota</Label>
+                <Input
+                  id="smsQuota"
+                  type="number"
+                  value={smsQuota}
+                  onChange={(e) => setSmsQuota(parseInt(e.target.value))}
+                  min={0}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button onClick={handleSmsQuotaSave} disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Save Quota
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         {/* Search */}
         <div className="flex items-center gap-4">
           <div className="relative flex-1 max-w-sm">
@@ -379,7 +464,7 @@ export default function SuperuserSchools() {
                 <TableHead>School Name</TableHead>
                 <TableHead>Invite Code</TableHead>
                 <TableHead>Level</TableHead>
-                <TableHead>Contact</TableHead>
+                <TableHead>SMS Quota</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -428,9 +513,17 @@ export default function SuperuserSchools() {
                     </TableCell>
                     <TableCell className="capitalize">{school.level}</TableCell>
                     <TableCell>
-                      <div className="text-sm">
-                        {school.email && <div>{school.email}</div>}
-                        {school.phone && <div className="text-muted-foreground">{school.phone}</div>}
+                      <div className="flex items-center gap-2">
+                        {getSmsStatusBadge(school)}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          onClick={() => handleSmsQuotaEdit(school)}
+                          title="Set SMS Quota"
+                        >
+                          <MessageSquare className="h-3 w-3" />
+                        </Button>
                       </div>
                     </TableCell>
                     <TableCell>{getStatusBadge(school.subscription_status)}</TableCell>
@@ -443,7 +536,7 @@ export default function SuperuserSchools() {
                             onClick={() => handleActivate(school)}
                             title="Activate School"
                           >
-                            <CheckCircle className="h-4 w-4 text-green-600" />
+                            <CheckCircle className="h-4 w-4 text-success" />
                           </Button>
                         ) : (
                           <Button
@@ -452,7 +545,7 @@ export default function SuperuserSchools() {
                             onClick={() => handleSuspend(school)}
                             title="Suspend School"
                           >
-                            <Ban className="h-4 w-4 text-orange-600" />
+                            <Ban className="h-4 w-4 text-warning" />
                           </Button>
                         )}
                         <Button

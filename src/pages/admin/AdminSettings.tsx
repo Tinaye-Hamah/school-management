@@ -24,7 +24,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { Building2, Upload, Loader2, Save, Calendar, GraduationCap } from "lucide-react";
+import { Building2, Upload, Loader2, Save, Calendar, GraduationCap, Quote } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -41,6 +41,7 @@ interface SchoolInfo {
   logo_url: string | null;
   stamp_url: string | null;
   level: string;
+  motto: string | null;
 }
 
 export default function AdminSettings() {
@@ -57,6 +58,7 @@ export default function AdminSettings() {
     email: "",
     principal_name: "",
     level: "combined",
+    motto: "",
   });
 
   const { toast } = useToast();
@@ -83,6 +85,7 @@ export default function AdminSettings() {
         email: data.email || "",
         principal_name: data.principal_name || "",
         level: data.level,
+        motto: data.motto || "",
       });
     }
     setLoading(false);
@@ -108,6 +111,7 @@ export default function AdminSettings() {
           email: formData.email || null,
           principal_name: formData.principal_name || null,
           level: formData.level as "primary" | "secondary" | "combined",
+          motto: formData.motto || null,
         })
         .eq("id", schoolId);
 
@@ -239,6 +243,23 @@ export default function AdminSettings() {
                           onChange={(e) => setFormData({ ...formData, principal_name: e.target.value })}
                         />
                       </div>
+                      
+                      {/* School Motto */}
+                      <div className="grid gap-2">
+                        <Label className="flex items-center gap-2">
+                          <Quote className="h-4 w-4" />
+                          School Motto
+                        </Label>
+                        <Input
+                          value={formData.motto}
+                          onChange={(e) => setFormData({ ...formData, motto: e.target.value })}
+                          placeholder="Enter your school motto..."
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          The motto will be displayed in the header and on official documents.
+                        </p>
+                      </div>
+
                       <div className="grid gap-2">
                         <Label>Address</Label>
                         <Textarea
