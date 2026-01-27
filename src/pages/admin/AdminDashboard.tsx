@@ -5,6 +5,9 @@ import { StatCard } from "@/components/dashboard/StatCard";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { QuickActions } from "@/components/dashboard/QuickActions";
 import { PendingUsersSection } from "@/components/admin/PendingUsersSection";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
 import {
   Users,
   GraduationCap,
@@ -17,11 +20,16 @@ import {
   Loader2,
   Copy,
   Key,
+  Calendar,
+  AlertTriangle,
+  CheckCircle,
+  Clock,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { format, differenceInDays, isPast } from "date-fns";
 
 interface DashboardStats {
   totalStudents: number;
@@ -38,6 +46,15 @@ interface Activity {
   type: "success" | "info" | "warning" | "error";
 }
 
+interface SubscriptionInfo {
+  status: string;
+  expiresAt: Date | null;
+  daysRemaining: number | null;
+  smsQuota: number;
+  smsUsed: number;
+  smsRemaining: number;
+}
+
 export default function AdminDashboard() {
   const navigate = useNavigate();
   const { schoolId, user } = useAuth();
@@ -51,6 +68,14 @@ export default function AdminDashboard() {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [schoolName, setSchoolName] = useState("Your School");
   const [inviteCode, setInviteCode] = useState("");
+  const [subscription, setSubscription] = useState<SubscriptionInfo>({
+    status: "trial",
+    expiresAt: null,
+    daysRemaining: null,
+    smsQuota: 100,
+    smsUsed: 0,
+    smsRemaining: 100,
+  });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -62,16 +87,34 @@ export default function AdminDashboard() {
       
       setLoading(true);
 
-      // Fetch school name and invite code
+      // Fetch school name, invite code, subscription, and SMS info
       const { data: schoolData } = await supabase
         .from("schools")
-        .select("name, invite_code")
+        .select("name, invite_code, subscription_status, subscription_expires_at, sms_quota, sms_used")
         .eq("id", schoolId)
         .single();
 
       if (schoolData) {
         setSchoolName(schoolData.name);
         setInviteCode(schoolData.invite_code || "");
+        
+        const expiresAt = schoolData.subscription_expires_at 
+          ? new Date(schoolData.subscription_expires_at) 
+          : null;
+        const daysRemaining = expiresAt 
+          ? differenceInDays(expiresAt, new Date())
+          : null;
+        const smsQuota = schoolData.sms_quota || 100;
+        const smsUsed = schoolData.sms_used || 0;
+        
+        setSubscription({
+          status: schoolData.subscription_status || "trial",
+          expiresAt,
+          daysRemaining,
+          smsQuota,
+          smsUsed,
+          smsRemaining: Math.max(0, smsQuota - smsUsed),
+        });
       }
 
       // Fetch students count
@@ -247,6 +290,108 @@ export default function AdminDashboard() {
           <p className="text-muted-foreground mt-1">
             Welcome back! Here's what's happening at your school today.
           </p>
+        </div>
+
+        {/* Subscription & SMS Status Cards */}
+        <div className="grid gap-4 md:grid-cols-2">
+          {/* Subscription Status */}
+          <Card className={`${
+            subscription.status === 'expired' || subscription.status === 'suspended' 
+              ? 'border-destructive bg-destructive/5' 
+              : subscription.daysRemaining !== null && subscription.daysRemaining <= 7
+                ? 'border-warning bg-warning/5'
+                : 'border-primary/20 bg-primary/5'
+          }`}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Calendar className="h-4 w-4" />
+                Subscription Status
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <Badge variant={
+                      subscription.status === 'active' ? 'default' :
+                      subscription.status === 'trial' ? 'secondary' :
+                      'destructive'
+                    }>
+                      {subscription.status.charAt(0).toUpperCase() + subscription.status.slice(1)}
+                    </Badge>
+                  </div>
+                  {subscription.expiresAt && (
+                    <p className="text-sm text-muted-foreground">
+                      {isPast(subscription.expiresAt) 
+                        ? `Expired on ${format(subscription.expiresAt, 'MMM d, yyyy')}`
+                        : `Expires ${format(subscription.expiresAt, 'MMM d, yyyy')}`
+                      }
+                    </p>
+                  )}
+                </div>
+                {subscription.daysRemaining !== null && (
+                  <div className="text-right">
+                    {subscription.daysRemaining > 0 ? (
+                      <>
+                        <p className={`text-2xl font-bold ${
+                          subscription.daysRemaining <= 7 ? 'text-warning' : 'text-primary'
+                        }`}>
+                          {subscription.daysRemaining}
+                        </p>
+                        <p className="text-xs text-muted-foreground">days left</p>
+                      </>
+                    ) : (
+                      <div className="flex items-center gap-1 text-destructive">
+                        <AlertTriangle className="h-5 w-5" />
+                        <span className="font-medium">Expired</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* SMS Quota */}
+          <Card className={`${
+            subscription.smsRemaining === 0 
+              ? 'border-destructive bg-destructive/5'
+              : subscription.smsRemaining <= 10
+                ? 'border-warning bg-warning/5'
+                : 'border-primary/20 bg-primary/5'
+          }`}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <MessageSquare className="h-4 w-4" />
+                SMS Quota
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">
+                    {subscription.smsUsed} of {subscription.smsQuota} used
+                  </span>
+                  <Badge variant={
+                    subscription.smsRemaining === 0 ? 'destructive' :
+                    subscription.smsRemaining <= 10 ? 'secondary' : 'default'
+                  }>
+                    {subscription.smsRemaining} remaining
+                  </Badge>
+                </div>
+                <Progress 
+                  value={(subscription.smsUsed / subscription.smsQuota) * 100} 
+                  className="h-2"
+                />
+                {subscription.smsRemaining === 0 && (
+                  <p className="text-xs text-destructive flex items-center gap-1">
+                    <AlertTriangle className="h-3 w-3" />
+                    No SMS remaining. Contact support to add more.
+                  </p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
         {/* Invite Code Card */}

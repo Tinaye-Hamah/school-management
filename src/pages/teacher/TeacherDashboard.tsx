@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -6,6 +6,7 @@ import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { QuickActions } from "@/components/dashboard/QuickActions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   Users,
   BookOpen,
@@ -14,6 +15,7 @@ import {
   CheckSquare,
   FileText,
   Loader2,
+  RefreshCw,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -41,6 +43,13 @@ interface ClassSchedule {
   room: string;
 }
 
+interface ClassWithStudents {
+  id: string;
+  name: string;
+  gradeLevel: string;
+  studentCount: number;
+}
+
 export default function TeacherDashboard() {
   const navigate = useNavigate();
   const { user, schoolId } = useAuth();
@@ -52,169 +61,248 @@ export default function TeacherDashboard() {
   });
   const [activities, setActivities] = useState<Activity[]>([]);
   const [todayClasses, setTodayClasses] = useState<ClassSchedule[]>([]);
+  const [myClasses, setMyClasses] = useState<ClassWithStudents[]>([]);
   const [loading, setLoading] = useState(true);
   const [userName, setUserName] = useState("Teacher");
   const [schoolName, setSchoolName] = useState("Your School");
+  const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
 
-  useEffect(() => {
-    const fetchDashboardData = async () => {
-      if (!user || !schoolId) {
-        setLoading(false);
-        return;
+  const fetchDashboardData = useCallback(async () => {
+    if (!user || !schoolId) {
+      setLoading(false);
+      return;
+    }
+    
+    setLoading(true);
+
+    // Fetch user profile
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("user_id", user.id)
+      .single();
+
+    if (profile) {
+      setUserName(profile.full_name);
+    }
+
+    // Fetch school name
+    const { data: school } = await supabase
+      .from("schools")
+      .select("name")
+      .eq("id", schoolId)
+      .single();
+
+    if (school) {
+      setSchoolName(school.name);
+    }
+
+    // Fetch classes assigned to this teacher (via classes.teacher_id or class_teachers)
+    const { data: directClasses } = await supabase
+      .from("classes")
+      .select("id, name, grade_level")
+      .eq("teacher_id", user.id);
+
+    const { data: assignedClasses } = await supabase
+      .from("class_teachers")
+      .select("class_id, classes(id, name, grade_level)")
+      .eq("teacher_id", user.id);
+
+    // Merge classes from both sources
+    const allClassIds = new Set<string>();
+    const classesMap = new Map<string, { id: string; name: string; grade_level: string }>();
+
+    directClasses?.forEach(c => {
+      allClassIds.add(c.id);
+      classesMap.set(c.id, c);
+    });
+
+    assignedClasses?.forEach(ac => {
+      const classData = ac.classes as any;
+      if (classData) {
+        allClassIds.add(classData.id);
+        classesMap.set(classData.id, classData);
       }
-      
-      setLoading(true);
+    });
 
-      // Fetch user profile
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("full_name")
-        .eq("user_id", user.id)
-        .single();
+    const classIds = Array.from(allClassIds);
 
-      if (profile) {
-        setUserName(profile.full_name);
-      }
+    // Fetch student counts for each class
+    const classesWithStudents: ClassWithStudents[] = [];
+    let totalStudents = 0;
 
-      // Fetch school name
-      const { data: school } = await supabase
-        .from("schools")
-        .select("name")
-        .eq("id", schoolId)
-        .single();
-
-      if (school) {
-        setSchoolName(school.name);
-      }
-
-      // Fetch classes assigned to this teacher
-      const { data: classes, count: classesCount } = await supabase
-        .from("classes")
-        .select("id, name, grade_level", { count: "exact" })
-        .eq("teacher_id", user.id);
-
-      // Calculate total students in teacher's classes
-      let totalStudents = 0;
-      if (classes && classes.length > 0) {
-        const classIds = classes.map(c => c.id);
-        const { count: studentsCount } = await supabase
+    for (const classId of classIds) {
+      const classInfo = classesMap.get(classId);
+      if (classInfo) {
+        const { count } = await supabase
           .from("students")
           .select("*", { count: "exact", head: true })
-          .in("class_id", classIds);
-        totalStudents = studentsCount || 0;
+          .eq("class_id", classId)
+          .eq("status", "active");
+        
+        const studentCount = count || 0;
+        totalStudents += studentCount;
+        
+        classesWithStudents.push({
+          id: classInfo.id,
+          name: classInfo.name,
+          gradeLevel: classInfo.grade_level,
+          studentCount,
+        });
       }
+    }
 
-      // Calculate today's attendance rate
-      const today = new Date().toISOString().split('T')[0];
-      let attendanceRate = "N/A";
-      
-      if (classes && classes.length > 0) {
-        const classIds = classes.map(c => c.id);
-        const { data: attendance } = await supabase
-          .from("attendance")
-          .select("status")
-          .in("class_id", classIds)
-          .eq("date", today);
+    setMyClasses(classesWithStudents);
 
-        if (attendance && attendance.length > 0) {
-          const present = attendance.filter(a => a.status === "present" || a.status === "late").length;
-          attendanceRate = `${Math.round((present / attendance.length) * 100)}%`;
-        }
+    // Calculate today's attendance rate
+    const today = new Date().toISOString().split('T')[0];
+    let attendanceRate = "N/A";
+    
+    if (classIds.length > 0) {
+      const { data: attendance } = await supabase
+        .from("attendance")
+        .select("status")
+        .in("class_id", classIds)
+        .eq("date", today);
+
+      if (attendance && attendance.length > 0) {
+        const present = attendance.filter(a => a.status === "present" || a.status === "late").length;
+        attendanceRate = `${Math.round((present / attendance.length) * 100)}%`;
       }
+    }
 
-      // Count pending scheme books (weeks without entries)
-      const { count: schemeCount } = await supabase
-        .from("scheme_books")
-        .select("*", { count: "exact", head: true })
-        .eq("teacher_id", user.id);
+    // Count pending scheme books (weeks without entries)
+    const { count: schemeCount } = await supabase
+      .from("scheme_books")
+      .select("*", { count: "exact", head: true })
+      .eq("teacher_id", user.id);
 
-      setStats({
-        myClasses: classesCount || 0,
-        totalStudents,
-        todayAttendance: attendanceRate,
-        pendingTasks: Math.max(0, (classesCount || 0) - (schemeCount || 0)),
+    setStats({
+      myClasses: classIds.length,
+      totalStudents,
+      todayAttendance: attendanceRate,
+      pendingTasks: Math.max(0, classIds.length - (schemeCount || 0)),
+    });
+
+    // Fetch today's timetable
+    const dayOfWeek = new Date().getDay();
+    const { data: timetable } = await supabase
+      .from("timetable")
+      .select("id, subject, start_time, room, class_id")
+      .eq("teacher_id", user.id)
+      .eq("day_of_week", dayOfWeek)
+      .order("start_time");
+
+    if (timetable && timetable.length > 0) {
+      const scheduleItems: ClassSchedule[] = timetable.map((t) => {
+        const classInfo = classesMap.get(t.class_id);
+        return {
+          id: t.id,
+          time: t.start_time.slice(0, 5),
+          class: classInfo ? `${classInfo.grade_level}` : "Unknown",
+          subject: t.subject,
+          room: t.room || "TBA",
+        };
       });
 
-      // Fetch today's timetable
-      const dayOfWeek = new Date().getDay();
-      const { data: timetable } = await supabase
-        .from("timetable")
-        .select("id, subject, start_time, room, class_id")
-        .eq("teacher_id", user.id)
-        .eq("day_of_week", dayOfWeek)
-        .order("start_time");
+      setTodayClasses(scheduleItems);
+    }
 
-      if (timetable && timetable.length > 0) {
-        // Get class names
-        const classIds = timetable.map(t => t.class_id);
-        const { data: classData } = await supabase
-          .from("classes")
-          .select("id, name, grade_level")
-          .in("id", classIds);
+    // Recent activity from attendance and schemes
+    const activityItems: Activity[] = [];
 
-        const classMap = new Map(classData?.map(c => [c.id, c]) || []);
+    const { data: recentAttendance } = await supabase
+      .from("attendance")
+      .select("id, date, class_id, created_at")
+      .eq("marked_by", user.id)
+      .order("created_at", { ascending: false })
+      .limit(3);
 
-        const scheduleItems: ClassSchedule[] = timetable.map((t) => {
-          const classInfo = classMap.get(t.class_id);
-          return {
-            id: t.id,
-            time: t.start_time.slice(0, 5),
-            class: classInfo ? `${classInfo.grade_level} ${classInfo.name}` : "Unknown",
-            subject: t.subject,
-            room: t.room || "TBA",
-          };
+    if (recentAttendance) {
+      recentAttendance.forEach((att) => {
+        activityItems.push({
+          id: att.id,
+          title: "Attendance marked",
+          description: `Date: ${att.date}`,
+          time: formatTimeAgo(new Date(att.created_at)),
+          type: "success",
         });
+      });
+    }
 
-        setTodayClasses(scheduleItems);
-      }
+    const { data: recentSchemes } = await supabase
+      .from("scheme_books")
+      .select("id, topic, week_number, created_at")
+      .eq("teacher_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(2);
 
-      // Recent activity from attendance and schemes
-      const activityItems: Activity[] = [];
-
-      const { data: recentAttendance } = await supabase
-        .from("attendance")
-        .select("id, date, class_id, created_at")
-        .eq("marked_by", user.id)
-        .order("created_at", { ascending: false })
-        .limit(3);
-
-      if (recentAttendance) {
-        recentAttendance.forEach((att) => {
-          activityItems.push({
-            id: att.id,
-            title: "Attendance marked",
-            description: `Date: ${att.date}`,
-            time: formatTimeAgo(new Date(att.created_at)),
-            type: "success",
-          });
+    if (recentSchemes) {
+      recentSchemes.forEach((scheme) => {
+        activityItems.push({
+          id: scheme.id,
+          title: "Scheme updated",
+          description: `Week ${scheme.week_number}: ${scheme.topic}`,
+          time: formatTimeAgo(new Date(scheme.created_at)),
+          type: "info",
         });
-      }
+      });
+    }
 
-      const { data: recentSchemes } = await supabase
-        .from("scheme_books")
-        .select("id, topic, week_number, created_at")
-        .eq("teacher_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(2);
-
-      if (recentSchemes) {
-        recentSchemes.forEach((scheme) => {
-          activityItems.push({
-            id: scheme.id,
-            title: "Scheme updated",
-            description: `Week ${scheme.week_number}: ${scheme.topic}`,
-            time: formatTimeAgo(new Date(scheme.created_at)),
-            type: "info",
-          });
-        });
-      }
-
-      setActivities(activityItems.slice(0, 4));
-      setLoading(false);
-    };
-
-    fetchDashboardData();
+    setActivities(activityItems.slice(0, 4));
+    setLastUpdated(new Date());
+    setLoading(false);
   }, [user, schoolId]);
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, [fetchDashboardData]);
+
+  // Set up real-time subscriptions
+  useEffect(() => {
+    if (!user || !schoolId) return;
+
+    const channel = supabase
+      .channel('teacher-dashboard-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'students',
+        },
+        () => {
+          fetchDashboardData();
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'attendance',
+        },
+        () => {
+          fetchDashboardData();
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'classes',
+        },
+        () => {
+          fetchDashboardData();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user, schoolId, fetchDashboardData]);
 
   const formatTimeAgo = (date: Date) => {
     const seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000);
@@ -286,14 +374,23 @@ export default function TeacherDashboard() {
       userName={userName}
     >
       <div className="space-y-6">
-        <div>
-          <h1 className="font-display text-3xl font-bold">Good morning, {userName}!</h1>
-          <p className="text-muted-foreground mt-1">
-            {todayClasses.length > 0 
-              ? `You have ${todayClasses.length} class${todayClasses.length > 1 ? 'es' : ''} scheduled for today.`
-              : "No classes scheduled for today."
-            }
-          </p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="font-display text-3xl font-bold">Good morning, {userName}!</h1>
+            <p className="text-muted-foreground mt-1">
+              {todayClasses.length > 0 
+                ? `You have ${todayClasses.length} class${todayClasses.length > 1 ? 'es' : ''} scheduled for today.`
+                : "No classes scheduled for today."
+              }
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Badge variant="outline" className="gap-1">
+              <RefreshCw className="h-3 w-3" />
+              Live
+            </Badge>
+            <span>Updated {formatTimeAgo(lastUpdated)}</span>
+          </div>
         </div>
 
         {/* Stats Grid */}
@@ -302,6 +399,38 @@ export default function TeacherDashboard() {
             <StatCard key={stat.title} {...stat} />
           ))}
         </div>
+
+        {/* My Classes with Student Counts */}
+        {myClasses.length > 0 && (
+          <Card className="card-elevated">
+            <CardHeader>
+              <CardTitle className="font-display flex items-center gap-2">
+                <BookOpen className="h-5 w-5 text-primary" />
+                My Classes
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {myClasses.map((cls) => (
+                  <div
+                    key={cls.id}
+                    className="flex items-center justify-between p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors cursor-pointer"
+                    onClick={() => navigate("/teacher/classes")}
+                  >
+                    <div>
+                      <p className="font-medium">{cls.gradeLevel}</p>
+                      <p className="text-sm text-muted-foreground">{cls.name}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-2xl font-bold text-primary">{cls.studentCount}</p>
+                      <p className="text-xs text-muted-foreground">students</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Main Content */}
         <div className="grid gap-6 lg:grid-cols-3">
