@@ -70,6 +70,7 @@ export default function TeacherSchemes() {
   const [downloading, setDownloading] = useState(false);
   const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
   const [userName, setUserName] = useState("Teacher");
+  const [teacherId, setTeacherId] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     class_id: "",
@@ -109,20 +110,58 @@ export default function TeacherSchemes() {
 
     if (profile) setUserName(profile.full_name);
 
-    // Fetch teacher's classes
-    const { data: classesData } = await supabase
+    // First get the teacher record
+    const { data: teacherData } = await supabase
+      .from("teachers")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("school_id", schoolId)
+      .maybeSingle();
+
+    if (!teacherData) {
+      setLoading(false);
+      return;
+    }
+
+    setTeacherId(teacherData.id);
+
+    // Fetch teacher's classes via class_teachers
+    const { data: classTeacherData } = await supabase
+      .from("class_teachers")
+      .select("class_id")
+      .eq("teacher_id", teacherData.id);
+
+    const classIds = classTeacherData?.map(ct => ct.class_id) || [];
+
+    // Also check direct teacher_id assignment
+    const { data: directClasses } = await supabase
       .from("classes")
       .select("id, name, grade_level")
       .eq("school_id", schoolId)
-      .eq("teacher_id", user.id);
+      .eq("teacher_id", teacherData.id);
 
-    setClasses(classesData || []);
+    let assignedClasses: Class[] = [];
+    if (classIds.length > 0) {
+      const { data } = await supabase
+        .from("classes")
+        .select("id, name, grade_level")
+        .in("id", classIds);
+      assignedClasses = data || [];
+    }
 
-    // Fetch scheme books
+    // Merge and deduplicate
+    const allClasses = [...(directClasses || []), ...assignedClasses];
+    const uniqueClasses = allClasses.filter((cls, index, self) =>
+      index === self.findIndex(c => c.id === cls.id)
+    );
+
+    setClasses(uniqueClasses);
+
+    // Fetch scheme books - use teacherData.id instead of user.id
     const { data: schemesData } = await supabase
       .from("scheme_books")
       .select("*, classes(name, grade_level)")
-      .eq("teacher_id", user.id)
+      .eq("teacher_id", teacherData.id)
       .order("week_number");
 
     setSchemes(schemesData || []);
@@ -135,7 +174,7 @@ export default function TeacherSchemes() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !schoolId) return;
+    if (!user || !schoolId || !teacherId) return;
     
     setIsSubmitting(true);
 
@@ -152,7 +191,7 @@ export default function TeacherSchemes() {
         const { error } = await supabase.from("scheme_books").insert({
           ...formData,
           school_id: schoolId,
-          teacher_id: user.id,
+          teacher_id: teacherId,
         });
 
         if (error) throw error;

@@ -183,7 +183,7 @@ export default function TeacherTimetable() {
     const { data: timetableData } = await supabase
       .from("timetable")
       .select("*, classes(name, grade_level)")
-      .eq("teacher_id", user.id)
+      .eq("teacher_id", teacherData.id)
       .order("day_of_week")
       .order("start_time");
 
@@ -197,7 +197,7 @@ export default function TeacherTimetable() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !schoolId) return;
+    if (!user || !schoolId || !teacherId) return;
 
     setIsSubmitting(true);
 
@@ -220,7 +220,7 @@ export default function TeacherTimetable() {
       } else {
         const { error } = await supabase.from("timetable").insert({
           school_id: schoolId,
-          teacher_id: user.id,
+          teacher_id: teacherId,
           class_id: formData.class_id,
           subject: formData.subject,
           day_of_week: formData.day_of_week,
@@ -244,7 +244,7 @@ export default function TeacherTimetable() {
   };
 
   const handleGenerateTimetable = async () => {
-    if (!user || !schoolId || !generateConfig.class_id) return;
+    if (!user || !schoolId || !teacherId || !generateConfig.class_id) return;
     if (generateConfig.selected_subjects.length === 0) {
       toast({ title: "Please select at least one subject", variant: "destructive" });
       return;
@@ -258,7 +258,7 @@ export default function TeacherTimetable() {
         .from("timetable")
         .delete()
         .eq("class_id", generateConfig.class_id)
-        .eq("teacher_id", user.id);
+        .eq("teacher_id", teacherId);
 
       const entries: any[] = [];
       const subjectNames = subjects
@@ -281,7 +281,7 @@ export default function TeacherTimetable() {
 
           entries.push({
             school_id: schoolId,
-            teacher_id: user.id,
+            teacher_id: teacherId,
             class_id: generateConfig.class_id,
             subject: subjectNames[subjectIndex % subjectNames.length],
             day_of_week: day,

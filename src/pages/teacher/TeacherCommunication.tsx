@@ -36,13 +36,8 @@ import { MessageSquare, Send, Loader2, Phone, CheckCircle, XCircle, Clock, Bell,
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { useTeacher } from "@/hooks/useTeacher";
 import { format } from "date-fns";
-
-interface Class {
-  id: string;
-  name: string;
-  grade_level: string;
-}
 
 interface Student {
   id: string;
@@ -70,7 +65,7 @@ interface AdminMessage {
 }
 
 export default function TeacherCommunication() {
-  const [classes, setClasses] = useState<Class[]>([]);
+  const { teacher, classes, loading: teacherLoading } = useTeacher();
   const [students, setStudents] = useState<Student[]>([]);
   const [smsLogs, setSmsLogs] = useState<SmsLog[]>([]);
   const [adminMessages, setAdminMessages] = useState<AdminMessage[]>([]);
@@ -98,36 +93,6 @@ export default function TeacherCommunication() {
         .single();
 
       if (school) setSchoolName(school.name);
-
-      // Fetch teacher's classes (from class_teachers and direct assignment)
-      const { data: classTeacherData } = await supabase
-        .from("class_teachers")
-        .select("class_id")
-        .eq("teacher_id", user.id);
-
-      const classIds = classTeacherData?.map(ct => ct.class_id) || [];
-
-      const { data: directClasses } = await supabase
-        .from("classes")
-        .select("id, name, grade_level")
-        .eq("school_id", schoolId)
-        .eq("teacher_id", user.id);
-
-      let assignedClasses: Class[] = [];
-      if (classIds.length > 0) {
-        const { data } = await supabase
-          .from("classes")
-          .select("id, name, grade_level")
-          .in("id", classIds);
-        assignedClasses = data || [];
-      }
-
-      const allClasses = [...(directClasses || []), ...assignedClasses];
-      const uniqueClasses = allClasses.filter((cls, index, self) =>
-        index === self.findIndex(c => c.id === cls.id)
-      );
-
-      setClasses(uniqueClasses);
 
       // Fetch recent SMS logs for this teacher's school
       const { data: logs } = await supabase
@@ -309,7 +274,7 @@ export default function TeacherCommunication() {
                         ))}
                       </SelectContent>
                     </Select>
-                    {classes.length === 0 && !loading && (
+                    {classes.length === 0 && !loading && !teacherLoading && (
                       <p className="text-sm text-muted-foreground">
                         No classes assigned to you.
                       </p>

@@ -97,16 +97,32 @@ export default function TeacherDashboard() {
       setSchoolName(school.name);
     }
 
+    // First get the teacher record for this user
+    const { data: teacherData } = await supabase
+      .from("teachers")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("school_id", schoolId)
+      .maybeSingle();
+
+    if (!teacherData) {
+      // User is not a teacher in this school
+      setLoading(false);
+      return;
+    }
+
+    const teacherId = teacherData.id;
+
     // Fetch classes assigned to this teacher (via classes.teacher_id or class_teachers)
     const { data: directClasses } = await supabase
       .from("classes")
       .select("id, name, grade_level")
-      .eq("teacher_id", user.id);
+      .eq("teacher_id", teacherId);
 
     const { data: assignedClasses } = await supabase
       .from("class_teachers")
       .select("class_id, classes(id, name, grade_level)")
-      .eq("teacher_id", user.id);
+      .eq("teacher_id", teacherId);
 
     // Merge classes from both sources
     const allClassIds = new Set<string>();
@@ -175,7 +191,7 @@ export default function TeacherDashboard() {
     const { count: schemeCount } = await supabase
       .from("scheme_books")
       .select("*", { count: "exact", head: true })
-      .eq("teacher_id", user.id);
+      .eq("teacher_id", teacherId);
 
     setStats({
       myClasses: classIds.length,
@@ -189,7 +205,7 @@ export default function TeacherDashboard() {
     const { data: timetable } = await supabase
       .from("timetable")
       .select("id, subject, start_time, room, class_id")
-      .eq("teacher_id", user.id)
+      .eq("teacher_id", teacherId)
       .eq("day_of_week", dayOfWeek)
       .order("start_time");
 
@@ -233,7 +249,7 @@ export default function TeacherDashboard() {
     const { data: recentSchemes } = await supabase
       .from("scheme_books")
       .select("id, topic, week_number, created_at")
-      .eq("teacher_id", user.id)
+      .eq("teacher_id", teacherId)
       .order("created_at", { ascending: false })
       .limit(2);
 
