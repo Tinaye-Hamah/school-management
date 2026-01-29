@@ -40,6 +40,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { format } from "date-fns";
 import { generateReceiptPDF, generateStatementPDF, downloadPDF } from "@/utils/pdfGenerator";
+import { formatPaymentMethod } from "@/utils/beamScholarshipPayments";
 
 interface Payment {
   id: string;
@@ -570,7 +571,7 @@ export default function AdminFinances() {
                         </TableCell>
                         <TableCell>{payment.fee_structures?.name || "-"}</TableCell>
                         <TableCell className="font-semibold">US${payment.amount}</TableCell>
-                        <TableCell className="capitalize">{payment.payment_method.replace("_", " ")}</TableCell>
+                        <TableCell>{formatPaymentMethod(payment.payment_method)}</TableCell>
                         <TableCell>{format(new Date(payment.payment_date), "d MMM yyyy")}</TableCell>
                         <TableCell>
                           <Badge variant={payment.status === "paid" ? "default" : "secondary"}>

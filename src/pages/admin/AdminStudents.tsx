@@ -34,6 +34,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { BulkStudentUpload } from "@/components/admin/BulkStudentUpload";
+import { generateBeamScholarshipPayment } from "@/utils/beamScholarshipPayments";
 
 interface Student {
   id: string;
@@ -85,7 +86,7 @@ export default function AdminStudents() {
   });
 
   const { toast } = useToast();
-  const { schoolId } = useAuth();
+  const { schoolId, user } = useAuth();
 
   const fetchData = async () => {
     if (!schoolId) return;
@@ -126,12 +127,16 @@ export default function AdminStudents() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!schoolId) return;
+    if (!schoolId || !user) return;
     
     setIsSubmitting(true);
 
     try {
       if (editingStudent) {
+        // Check if BEAM/scholarship status changed
+        const wasBeamOrScholarship = editingStudent.is_beam || editingStudent.is_scholarship;
+        const isNowBeamOrScholarship = formData.is_beam || formData.is_scholarship;
+        
         const { error } = await supabase
           .from("students")
           .update({
@@ -151,10 +156,36 @@ export default function AdminStudents() {
           .eq("id", editingStudent.id);
 
         if (error) throw error;
-        toast({ title: "Student updated successfully" });
+
+        // Auto-generate payment if student is now BEAM/scholarship and wasn't before
+        if (!wasBeamOrScholarship && isNowBeamOrScholarship) {
+          const paymentResult = await generateBeamScholarshipPayment(
+            {
+              id: editingStudent.id,
+              school_id: schoolId,
+              first_name: formData.first_name,
+              last_name: formData.last_name,
+              is_beam: formData.is_beam,
+              is_scholarship: formData.is_scholarship,
+              scholarship_percentage: formData.scholarship_percentage,
+            },
+            user.id
+          );
+          
+          if (paymentResult.success) {
+            toast({ 
+              title: "Student updated successfully",
+              description: `${formData.is_beam ? "BEAM" : "Scholarship"} payment auto-generated.`
+            });
+          } else {
+            toast({ title: "Student updated successfully" });
+          }
+        } else {
+          toast({ title: "Student updated successfully" });
+        }
       } else {
         const studentNumber = await generateStudentNumber();
-        const { error } = await supabase.from("students").insert({
+        const { data: newStudent, error } = await supabase.from("students").insert({
           school_id: schoolId,
           student_number: studentNumber,
           first_name: formData.first_name,
@@ -169,10 +200,36 @@ export default function AdminStudents() {
           is_beam: formData.is_beam,
           is_scholarship: formData.is_scholarship,
           scholarship_percentage: formData.is_scholarship ? formData.scholarship_percentage : 0,
-        });
+        }).select().single();
 
         if (error) throw error;
-        toast({ title: "Student added successfully" });
+
+        // Auto-generate payment for BEAM/scholarship students
+        if (newStudent && (formData.is_beam || formData.is_scholarship)) {
+          const paymentResult = await generateBeamScholarshipPayment(
+            {
+              id: newStudent.id,
+              school_id: schoolId,
+              first_name: formData.first_name,
+              last_name: formData.last_name,
+              is_beam: formData.is_beam,
+              is_scholarship: formData.is_scholarship,
+              scholarship_percentage: formData.scholarship_percentage,
+            },
+            user.id
+          );
+          
+          if (paymentResult.success) {
+            toast({ 
+              title: "Student added successfully",
+              description: `${formData.is_beam ? "BEAM" : "Scholarship"} payment auto-generated.`
+            });
+          } else {
+            toast({ title: "Student added successfully" });
+          }
+        } else {
+          toast({ title: "Student added successfully" });
+        }
       }
 
       setIsDialogOpen(false);

@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import { format } from "date-fns";
+import { formatPaymentMethod } from "./beamScholarshipPayments";
 
 interface SchoolInfo {
   name: string;
@@ -156,7 +157,7 @@ export async function generateReceiptPDF(
   doc.setFont("helvetica", "bold");
   doc.text("Method:", margin, y);
   doc.setFont("helvetica", "normal");
-  doc.text(payment.payment_method.replace("_", " ").toUpperCase(), margin + 18, y);
+  doc.text(formatPaymentMethod(payment.payment_method), margin + 18, y);
   y += 6;
 
   // Amount box
