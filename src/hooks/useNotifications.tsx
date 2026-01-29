@@ -16,6 +16,7 @@ export function useNotifications() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [hasViewed, setHasViewed] = useState(false);
 
   const fetchNotifications = useCallback(async () => {
     if (!user) {
@@ -45,7 +46,7 @@ export function useNotifications() {
             title: msg.title,
             content: msg.content,
             created_at: msg.created_at,
-            read: false, // Could track read status in future
+            read: false,
           });
         });
       }
@@ -95,7 +96,7 @@ export function useNotifications() {
       }
 
       // Low SMS quota warning
-      if (school && school.sms_quota && school.sms_used) {
+      if (school && school.sms_quota && school.sms_used !== null) {
         const remaining = school.sms_quota - school.sms_used;
         if (remaining <= 10 && remaining > 0) {
           notificationsList.push({
@@ -147,9 +148,16 @@ export function useNotifications() {
     }
 
     setNotifications(notificationsList);
-    setUnreadCount(notificationsList.filter(n => !n.read).length);
+    // Only show unread count if user hasn't viewed notifications yet in this session
+    setUnreadCount(hasViewed ? 0 : notificationsList.length);
     setLoading(false);
-  }, [user, schoolId, isSuperuser, isAdmin, isTeacher]);
+  }, [user, schoolId, isSuperuser, isAdmin, isTeacher, hasViewed]);
+
+  // Function to mark notifications as viewed
+  const markAsViewed = useCallback(() => {
+    setHasViewed(true);
+    setUnreadCount(0);
+  }, []);
 
   useEffect(() => {
     fetchNotifications();
@@ -168,6 +176,7 @@ export function useNotifications() {
           filter: `school_id=eq.${schoolId}`,
         },
         () => {
+          setHasViewed(false); // Reset viewed state on new notification
           fetchNotifications();
         }
       )
@@ -179,6 +188,7 @@ export function useNotifications() {
           table: "pending_users",
         },
         () => {
+          setHasViewed(false); // Reset viewed state on new notification
           fetchNotifications();
         }
       )
@@ -189,5 +199,5 @@ export function useNotifications() {
     };
   }, [fetchNotifications, user, schoolId]);
 
-  return { notifications, unreadCount, loading, refetch: fetchNotifications };
+  return { notifications, unreadCount, loading, refetch: fetchNotifications, markAsViewed };
 }
