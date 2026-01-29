@@ -84,24 +84,66 @@ export function BulkStudentUpload({ open, onOpenChange, classes, onSuccess }: Bu
     URL.revokeObjectURL(url);
   };
 
+  // Helper to parse various date formats into YYYY-MM-DD
+  const parseDate = (dateValue: any): string | undefined => {
+    if (!dateValue) return undefined;
+    
+    // If it's an Excel serial number (number type)
+    if (typeof dateValue === 'number') {
+      const excelEpoch = new Date(1899, 11, 30);
+      const date = new Date(excelEpoch.getTime() + dateValue * 86400000);
+      return date.toISOString().split('T')[0];
+    }
+    
+    const dateStr = String(dateValue).trim();
+    if (!dateStr) return undefined;
+    
+    // Try parsing DD/MM/YYYY or D/M/YYYY format
+    const ddmmyyyy = dateStr.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (ddmmyyyy) {
+      const [, day, month, year] = ddmmyyyy;
+      return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+    }
+    
+    // Try parsing YYYY-MM-DD format (already correct)
+    const yyyymmdd = dateStr.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+    if (yyyymmdd) {
+      const [, year, month, day] = yyyymmdd;
+      return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+    }
+    
+    // Try parsing MM/DD/YYYY format
+    const mmddyyyy = dateStr.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (mmddyyyy) {
+      // Assume DD/MM/YYYY for non-US format (already handled above)
+      return undefined;
+    }
+    
+    return undefined;
+  };
+
   const parseRows = (rows: Record<string, any>[]): ParsedStudent[] => {
     return rows.map((row) => {
       // Normalize keys to lowercase and trim
-      const normalizedRow: Record<string, string> = {};
+      const normalizedRow: Record<string, any> = {};
       Object.keys(row).forEach((key) => {
-        normalizedRow[key.toLowerCase().trim()] = String(row[key] ?? "").trim();
+        normalizedRow[key.toLowerCase().trim()] = row[key];
       });
 
+      const parsedDob = parseDate(normalizedRow.date_of_birth);
+      const beamValue = String(normalizedRow.is_beam ?? "").toLowerCase();
+      const scholarshipValue = String(normalizedRow.is_scholarship ?? "").toLowerCase();
+
       const student: ParsedStudent = {
-        first_name: normalizedRow.first_name || "",
-        last_name: normalizedRow.last_name || "",
-        gender: normalizedRow.gender || undefined,
-        date_of_birth: normalizedRow.date_of_birth || undefined,
-        parent_name: normalizedRow.parent_name || undefined,
-        parent_phone: normalizedRow.parent_phone || undefined,
-        is_beam: normalizedRow.is_beam?.toLowerCase() === "true" || normalizedRow.is_beam === "1",
-        is_scholarship: normalizedRow.is_scholarship?.toLowerCase() === "true" || normalizedRow.is_scholarship === "1",
-        scholarship_percentage: parseFloat(normalizedRow.scholarship_percentage) || 0,
+        first_name: String(normalizedRow.first_name ?? "").trim(),
+        last_name: String(normalizedRow.last_name ?? "").trim(),
+        gender: String(normalizedRow.gender ?? "").trim() || undefined,
+        date_of_birth: parsedDob,
+        parent_name: String(normalizedRow.parent_name ?? "").trim() || undefined,
+        parent_phone: String(normalizedRow.parent_phone ?? "").trim() || undefined,
+        is_beam: beamValue === "true" || beamValue === "1" || beamValue === "yes",
+        is_scholarship: scholarshipValue === "true" || scholarshipValue === "1" || scholarshipValue === "yes",
+        scholarship_percentage: parseFloat(String(normalizedRow.scholarship_percentage ?? "0")) || 0,
         valid: true,
       };
 
