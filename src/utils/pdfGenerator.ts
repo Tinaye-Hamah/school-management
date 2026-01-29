@@ -44,6 +44,7 @@ interface SchemeBookInfo {
   activities: string | null;
   resources: string | null;
   assessment: string | null;
+  notes: string | null;
   class_name?: string;
 }
 
@@ -419,22 +420,24 @@ export async function generateSchemeBookPDF(
     y += 12;
 
     // === TABLE SECTION ===
-    const margins = { left: 15, right: 15 };
+    const margins = { left: 10, right: 10 };
     const tableWidth = pageWidth - margins.left - margins.right;
     
-    // Column widths (proportional) - Week, Topic, Objectives, Activities
+    // Column widths (proportional) - Week, Topic, Objectives, Activities, Comments
     const colWidths = {
-      week: 25,
-      topic: 70,
-      objectives: 85,
-      activities: tableWidth - 25 - 70 - 85
+      week: 20,
+      topic: 55,
+      objectives: 70,
+      activities: 70,
+      comments: tableWidth - 20 - 55 - 70 - 70
     };
     
     const colX = {
       week: margins.left,
       topic: margins.left + colWidths.week,
       objectives: margins.left + colWidths.week + colWidths.topic,
-      activities: margins.left + colWidths.week + colWidths.topic + colWidths.objectives
+      activities: margins.left + colWidths.week + colWidths.topic + colWidths.objectives,
+      comments: margins.left + colWidths.week + colWidths.topic + colWidths.objectives + colWidths.activities
     };
 
     // Table header
@@ -446,40 +449,59 @@ export async function generateSchemeBookPDF(
     
     doc.setTextColor(255, 255, 255);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
+    doc.setFontSize(9);
     
     const headerY = y + 7;
-    doc.text("WEEK", colX.week + 3, headerY);
-    doc.text("TOPIC / CONTENT", colX.topic + 3, headerY);
-    doc.text("OBJECTIVES", colX.objectives + 3, headerY);
-    doc.text("ACTIVITIES / METHODS", colX.activities + 3, headerY);
+    doc.text("WEEK", colX.week + 2, headerY);
+    doc.text("TOPIC/CONTENT", colX.topic + 2, headerY);
+    doc.text("OBJECTIVES", colX.objectives + 2, headerY);
+    doc.text("ACTIVITIES", colX.activities + 2, headerY);
+    doc.text("TEACHER'S COMMENT", colX.comments + 2, headerY);
     
     // Draw vertical lines in header
     doc.setDrawColor(255, 255, 255);
     doc.line(colX.topic, y, colX.topic, y + headerHeight);
     doc.line(colX.objectives, y, colX.objectives, y + headerHeight);
     doc.line(colX.activities, y, colX.activities, y + headerHeight);
+    doc.line(colX.comments, y, colX.comments, y + headerHeight);
     
     y += headerHeight;
     doc.setTextColor(0, 0, 0);
     doc.setDrawColor(150, 150, 150);
+
+    // Helper function to wrap text properly within cell bounds
+    const wrapText = (text: string, maxWidth: number): string[] => {
+      if (!text || text.trim() === "") return ["-"];
+      const lines = doc.splitTextToSize(text, maxWidth - 4);
+      return lines;
+    };
 
     // Table rows
     for (let i = 0; i < subjectSchemes.length; i++) {
       const scheme = subjectSchemes[i];
       const isEvenRow = i % 2 === 0;
       
-      // Calculate row height based on content
-      doc.setFontSize(9);
-      const topicLines = doc.splitTextToSize(scheme.topic || "", colWidths.topic - 6);
-      const objectivesLines = doc.splitTextToSize(scheme.objectives || "-", colWidths.objectives - 6);
-      const activitiesLines = doc.splitTextToSize(scheme.activities || "-", colWidths.activities - 6);
+      // Calculate row height based on content with proper padding
+      doc.setFontSize(8);
+      const cellPadding = 4;
+      const lineHeight = 3.5;
       
-      const maxLines = Math.max(topicLines.length, objectivesLines.length, activitiesLines.length, 1);
-      const rowHeight = Math.max(maxLines * 4.5 + 6, 14);
+      const topicLines = wrapText(scheme.topic || "", colWidths.topic);
+      const objectivesLines = wrapText(scheme.objectives || "", colWidths.objectives);
+      const activitiesLines = wrapText(scheme.activities || "", colWidths.activities);
+      const commentsLines = wrapText(scheme.notes || "", colWidths.comments);
+      
+      const maxLines = Math.max(
+        topicLines.length, 
+        objectivesLines.length, 
+        activitiesLines.length, 
+        commentsLines.length,
+        1
+      );
+      const rowHeight = Math.max(maxLines * lineHeight + cellPadding * 2, 12);
 
       // Check for page break
-      if (y + rowHeight > pageHeight - 30) {
+      if (y + rowHeight > pageHeight - 25) {
         // Draw bottom border before page break
         doc.setDrawColor(50, 50, 50);
         doc.line(margins.left, y, margins.left + tableWidth, y);
@@ -488,13 +510,13 @@ export async function generateSchemeBookPDF(
           await addStampToPage(doc, school.stamp_url, pageWidth, pageHeight);
         }
         doc.addPage();
-        y = 20;
+        y = 15;
         
         // Repeat header on new page
-        doc.setFontSize(10);
+        doc.setFontSize(9);
         doc.setFont("helvetica", "bold");
         doc.text(`${subject} - ${term} (continued)`, pageWidth / 2, y, { align: "center" });
-        y += 10;
+        y += 8;
         
         // Repeat table header
         doc.setFillColor(70, 130, 180);
@@ -503,18 +525,20 @@ export async function generateSchemeBookPDF(
         
         doc.setTextColor(255, 255, 255);
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(10);
+        doc.setFontSize(9);
         
         const contHeaderY = y + 7;
-        doc.text("WEEK", colX.week + 3, contHeaderY);
-        doc.text("TOPIC / CONTENT", colX.topic + 3, contHeaderY);
-        doc.text("OBJECTIVES", colX.objectives + 3, contHeaderY);
-        doc.text("ACTIVITIES / METHODS", colX.activities + 3, contHeaderY);
+        doc.text("WEEK", colX.week + 2, contHeaderY);
+        doc.text("TOPIC/CONTENT", colX.topic + 2, contHeaderY);
+        doc.text("OBJECTIVES", colX.objectives + 2, contHeaderY);
+        doc.text("ACTIVITIES", colX.activities + 2, contHeaderY);
+        doc.text("TEACHER'S COMMENT", colX.comments + 2, contHeaderY);
         
         doc.setDrawColor(255, 255, 255);
         doc.line(colX.topic, y, colX.topic, y + headerHeight);
         doc.line(colX.objectives, y, colX.objectives, y + headerHeight);
         doc.line(colX.activities, y, colX.activities, y + headerHeight);
+        doc.line(colX.comments, y, colX.comments, y + headerHeight);
         
         y += headerHeight;
         doc.setTextColor(0, 0, 0);
@@ -535,17 +559,23 @@ export async function generateSchemeBookPDF(
       doc.line(colX.topic, y, colX.topic, y + rowHeight);
       doc.line(colX.objectives, y, colX.objectives, y + rowHeight);
       doc.line(colX.activities, y, colX.activities, y + rowHeight);
+      doc.line(colX.comments, y, colX.comments, y + rowHeight);
 
-      // Cell content
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(10);
-      doc.text(`${scheme.week_number}`, colX.week + colWidths.week / 2, y + 8, { align: "center" });
+      // Cell content with proper vertical centering
+      const textY = y + cellPadding + 2;
       
-      doc.setFont("helvetica", "normal");
+      // Week number - centered
+      doc.setFont("helvetica", "bold");
       doc.setFontSize(9);
-      doc.text(topicLines, colX.topic + 3, y + 5);
-      doc.text(objectivesLines, colX.objectives + 3, y + 5);
-      doc.text(activitiesLines, colX.activities + 3, y + 5);
+      doc.text(`${scheme.week_number}`, colX.week + colWidths.week / 2, y + rowHeight / 2 + 1, { align: "center" });
+      
+      // Other columns - left aligned with padding
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.text(topicLines, colX.topic + 2, textY);
+      doc.text(objectivesLines, colX.objectives + 2, textY);
+      doc.text(activitiesLines, colX.activities + 2, textY);
+      doc.text(commentsLines, colX.comments + 2, textY);
 
       y += rowHeight;
     }
@@ -555,7 +585,7 @@ export async function generateSchemeBookPDF(
     doc.setLineWidth(0.5);
     doc.line(margins.left, y, margins.left + tableWidth, y);
 
-    y += 15;
+    y += 12;
 
     // Footer info
     doc.setFontSize(8);
