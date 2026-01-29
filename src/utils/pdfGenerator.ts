@@ -334,148 +334,240 @@ export async function generateSchemeBookPDF(
   schemes: SchemeBookInfo[],
   className?: string
 ): Promise<Blob> {
-  const doc = new jsPDF();
+  const doc = new jsPDF({ orientation: "landscape" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   let y = 20;
 
-  // Group schemes by week
-  const groupedSchemes = schemes.reduce((acc, scheme) => {
-    const key = `Week ${scheme.week_number}`;
+  // Group schemes by subject, then sort by week
+  const groupedBySubject = schemes.reduce((acc, scheme) => {
+    const key = scheme.subject;
     if (!acc[key]) acc[key] = [];
     acc[key].push(scheme);
     return acc;
   }, {} as Record<string, SchemeBookInfo[]>);
 
-  // Header
-  doc.setFontSize(18);
-  doc.setFont("helvetica", "bold");
-  doc.text(school.name, pageWidth / 2, y, { align: "center" });
-  y += 8;
+  // Sort each subject's schemes by week number
+  Object.keys(groupedBySubject).forEach(subject => {
+    groupedBySubject[subject].sort((a, b) => a.week_number - b.week_number);
+  });
 
-  if (school.address) {
-    doc.setFontSize(10);
-    doc.setFont("helvetica", "normal");
-    doc.text(school.address, pageWidth / 2, y, { align: "center" });
-    y += 5;
-  }
+  const subjects = Object.keys(groupedBySubject).sort();
+  let isFirstSubject = true;
 
-  y += 10;
-
-  // Title
-  doc.setFontSize(16);
-  doc.setFont("helvetica", "bold");
-  doc.text("SCHEME OF WORK", pageWidth / 2, y, { align: "center" });
-  y += 10;
-
-  // Teacher and class info
-  doc.setFontSize(11);
-  doc.setFont("helvetica", "normal");
-  doc.text(`Teacher: ${teacher.name}`, 20, y);
-  if (className) {
-    doc.text(`Class: ${className}`, pageWidth - 80, y);
-  }
-  y += 6;
-  doc.text(`Generated: ${format(new Date(), "d MMMM yyyy")}`, 20, y);
-  y += 15;
-
-  // Draw each week
-  for (const [weekLabel, weekSchemes] of Object.entries(groupedSchemes)) {
-    // Check for page break
-    if (y > pageHeight - 80) {
-      // Add stamp before page break if school has one
+  for (const subject of subjects) {
+    const subjectSchemes = groupedBySubject[subject];
+    
+    // Add new page for each subject (except first)
+    if (!isFirstSubject) {
       if (school.stamp_url) {
         await addStampToPage(doc, school.stamp_url, pageWidth, pageHeight);
       }
       doc.addPage();
       y = 20;
     }
+    isFirstSubject = false;
 
-    // Week header
-    doc.setFillColor(230, 230, 250);
-    doc.rect(15, y - 4, pageWidth - 30, 10, "F");
+    // === HEADER SECTION ===
+    doc.setFontSize(16);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
-    doc.text(weekLabel, 20, y + 2);
-    doc.text(weekSchemes[0]?.term || "", pageWidth - 40, y + 2, { align: "right" });
-    y += 15;
+    doc.text(school.name.toUpperCase(), pageWidth / 2, y, { align: "center" });
+    y += 7;
 
-    for (const scheme of weekSchemes) {
-      // Subject and Topic
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(11);
-      doc.text(`${scheme.subject}: ${scheme.topic}`, 20, y);
-      y += 7;
-
+    if (school.address) {
+      doc.setFontSize(9);
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(10);
-
-      // Objectives
-      if (scheme.objectives) {
-        doc.setFont("helvetica", "bold");
-        doc.text("Objectives:", 20, y);
-        doc.setFont("helvetica", "normal");
-        const objLines = doc.splitTextToSize(scheme.objectives, pageWidth - 60);
-        doc.text(objLines, 45, y);
-        y += objLines.length * 5 + 3;
-      }
-
-      // Activities
-      if (scheme.activities) {
-        doc.setFont("helvetica", "bold");
-        doc.text("Activities:", 20, y);
-        doc.setFont("helvetica", "normal");
-        const actLines = doc.splitTextToSize(scheme.activities, pageWidth - 60);
-        doc.text(actLines, 45, y);
-        y += actLines.length * 5 + 3;
-      }
-
-      // Resources
-      if (scheme.resources) {
-        doc.setFont("helvetica", "bold");
-        doc.text("Resources:", 20, y);
-        doc.setFont("helvetica", "normal");
-        doc.text(scheme.resources.substring(0, 80), 45, y);
-        y += 7;
-      }
-
-      // Assessment
-      if (scheme.assessment) {
-        doc.setFont("helvetica", "bold");
-        doc.text("Assessment:", 20, y);
-        doc.setFont("helvetica", "normal");
-        doc.text(scheme.assessment.substring(0, 80), 50, y);
-        y += 7;
-      }
-
+      doc.text(school.address, pageWidth / 2, y, { align: "center" });
       y += 5;
+    }
+
+    y += 5;
+
+    // Title
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "bold");
+    doc.text("SCHEME OF WORK", pageWidth / 2, y, { align: "center" });
+    y += 10;
+
+    // Info row
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    
+    const term = subjectSchemes[0]?.term || "Term 1";
+    const classInfo = subjectSchemes[0]?.class_name || className || "";
+    
+    // Left side info
+    doc.setFont("helvetica", "bold");
+    doc.text("Subject:", 20, y);
+    doc.setFont("helvetica", "normal");
+    doc.text(subject, 42, y);
+    
+    doc.setFont("helvetica", "bold");
+    doc.text("Class:", 100, y);
+    doc.setFont("helvetica", "normal");
+    doc.text(classInfo, 118, y);
+    
+    doc.setFont("helvetica", "bold");
+    doc.text("Term:", 170, y);
+    doc.setFont("helvetica", "normal");
+    doc.text(term, 188, y);
+    
+    doc.setFont("helvetica", "bold");
+    doc.text("Teacher:", 220, y);
+    doc.setFont("helvetica", "normal");
+    doc.text(teacher.name, 245, y);
+    y += 12;
+
+    // === TABLE SECTION ===
+    const margins = { left: 15, right: 15 };
+    const tableWidth = pageWidth - margins.left - margins.right;
+    
+    // Column widths (proportional) - Week, Topic, Objectives, Activities
+    const colWidths = {
+      week: 25,
+      topic: 70,
+      objectives: 85,
+      activities: tableWidth - 25 - 70 - 85
+    };
+    
+    const colX = {
+      week: margins.left,
+      topic: margins.left + colWidths.week,
+      objectives: margins.left + colWidths.week + colWidths.topic,
+      activities: margins.left + colWidths.week + colWidths.topic + colWidths.objectives
+    };
+
+    // Table header
+    const headerHeight = 10;
+    doc.setFillColor(70, 130, 180); // Steel blue
+    doc.setDrawColor(50, 50, 50);
+    doc.setLineWidth(0.3);
+    doc.rect(margins.left, y, tableWidth, headerHeight, "FD");
+    
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    
+    const headerY = y + 7;
+    doc.text("WEEK", colX.week + 3, headerY);
+    doc.text("TOPIC / CONTENT", colX.topic + 3, headerY);
+    doc.text("OBJECTIVES", colX.objectives + 3, headerY);
+    doc.text("ACTIVITIES / METHODS", colX.activities + 3, headerY);
+    
+    // Draw vertical lines in header
+    doc.setDrawColor(255, 255, 255);
+    doc.line(colX.topic, y, colX.topic, y + headerHeight);
+    doc.line(colX.objectives, y, colX.objectives, y + headerHeight);
+    doc.line(colX.activities, y, colX.activities, y + headerHeight);
+    
+    y += headerHeight;
+    doc.setTextColor(0, 0, 0);
+    doc.setDrawColor(150, 150, 150);
+
+    // Table rows
+    for (let i = 0; i < subjectSchemes.length; i++) {
+      const scheme = subjectSchemes[i];
+      const isEvenRow = i % 2 === 0;
+      
+      // Calculate row height based on content
+      doc.setFontSize(9);
+      const topicLines = doc.splitTextToSize(scheme.topic || "", colWidths.topic - 6);
+      const objectivesLines = doc.splitTextToSize(scheme.objectives || "-", colWidths.objectives - 6);
+      const activitiesLines = doc.splitTextToSize(scheme.activities || "-", colWidths.activities - 6);
+      
+      const maxLines = Math.max(topicLines.length, objectivesLines.length, activitiesLines.length, 1);
+      const rowHeight = Math.max(maxLines * 4.5 + 6, 14);
 
       // Check for page break
-      if (y > pageHeight - 60) {
+      if (y + rowHeight > pageHeight - 30) {
+        // Draw bottom border before page break
+        doc.setDrawColor(50, 50, 50);
+        doc.line(margins.left, y, margins.left + tableWidth, y);
+        
         if (school.stamp_url) {
           await addStampToPage(doc, school.stamp_url, pageWidth, pageHeight);
         }
         doc.addPage();
         y = 20;
+        
+        // Repeat header on new page
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "bold");
+        doc.text(`${subject} - ${term} (continued)`, pageWidth / 2, y, { align: "center" });
+        y += 10;
+        
+        // Repeat table header
+        doc.setFillColor(70, 130, 180);
+        doc.setDrawColor(50, 50, 50);
+        doc.rect(margins.left, y, tableWidth, headerHeight, "FD");
+        
+        doc.setTextColor(255, 255, 255);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        
+        const contHeaderY = y + 7;
+        doc.text("WEEK", colX.week + 3, contHeaderY);
+        doc.text("TOPIC / CONTENT", colX.topic + 3, contHeaderY);
+        doc.text("OBJECTIVES", colX.objectives + 3, contHeaderY);
+        doc.text("ACTIVITIES / METHODS", colX.activities + 3, contHeaderY);
+        
+        doc.setDrawColor(255, 255, 255);
+        doc.line(colX.topic, y, colX.topic, y + headerHeight);
+        doc.line(colX.objectives, y, colX.objectives, y + headerHeight);
+        doc.line(colX.activities, y, colX.activities, y + headerHeight);
+        
+        y += headerHeight;
+        doc.setTextColor(0, 0, 0);
+        doc.setDrawColor(150, 150, 150);
       }
+
+      // Row background
+      if (isEvenRow) {
+        doc.setFillColor(248, 248, 255);
+        doc.rect(margins.left, y, tableWidth, rowHeight, "F");
+      }
+
+      // Row border
+      doc.setDrawColor(200, 200, 200);
+      doc.rect(margins.left, y, tableWidth, rowHeight);
+      
+      // Vertical cell dividers
+      doc.line(colX.topic, y, colX.topic, y + rowHeight);
+      doc.line(colX.objectives, y, colX.objectives, y + rowHeight);
+      doc.line(colX.activities, y, colX.activities, y + rowHeight);
+
+      // Cell content
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.text(`${scheme.week_number}`, colX.week + colWidths.week / 2, y + 8, { align: "center" });
+      
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.text(topicLines, colX.topic + 3, y + 5);
+      doc.text(objectivesLines, colX.objectives + 3, y + 5);
+      doc.text(activitiesLines, colX.activities + 3, y + 5);
+
+      y += rowHeight;
     }
 
-    // Add separator line after each week
-    doc.setDrawColor(200);
-    doc.line(15, y, pageWidth - 15, y);
-    y += 10;
+    // Bottom border of table
+    doc.setDrawColor(50, 50, 50);
+    doc.setLineWidth(0.5);
+    doc.line(margins.left, y, margins.left + tableWidth, y);
+
+    y += 15;
+
+    // Footer info
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "italic");
+    doc.text(`Generated on: ${format(new Date(), "d MMMM yyyy")}`, margins.left, y);
+    doc.text("Official School Document", pageWidth - margins.right, y, { align: "right" });
   }
 
   // Add stamp to last page
   if (school.stamp_url) {
     await addStampToPage(doc, school.stamp_url, pageWidth, pageHeight);
   }
-
-  // Footer on last page
-  y = pageHeight - 30;
-  doc.setFontSize(9);
-  doc.setFont("helvetica", "italic");
-  doc.text("This is an official school document.", pageWidth / 2, y, { align: "center" });
 
   return doc.output("blob");
 }
