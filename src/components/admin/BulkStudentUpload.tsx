@@ -30,6 +30,7 @@ import { Upload, FileSpreadsheet, Loader2, Check, X, Download } from "lucide-rea
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import * as XLSX from "xlsx";
 
 interface ClassOption {
   id: string;
@@ -83,27 +84,24 @@ export function BulkStudentUpload({ open, onOpenChange, classes, onSuccess }: Bu
     URL.revokeObjectURL(url);
   };
 
-  const parseCSV = (text: string): ParsedStudent[] => {
-    const lines = text.trim().split("\n");
-    const headers = lines[0].toLowerCase().split(",").map(h => h.trim());
-    
-    return lines.slice(1).map((line, index) => {
-      const values = line.split(",").map(v => v.trim());
-      const row: Record<string, string> = {};
-      headers.forEach((h, i) => {
-        row[h] = values[i] || "";
+  const parseRows = (rows: Record<string, any>[]): ParsedStudent[] => {
+    return rows.map((row) => {
+      // Normalize keys to lowercase and trim
+      const normalizedRow: Record<string, string> = {};
+      Object.keys(row).forEach((key) => {
+        normalizedRow[key.toLowerCase().trim()] = String(row[key] ?? "").trim();
       });
 
       const student: ParsedStudent = {
-        first_name: row.first_name || "",
-        last_name: row.last_name || "",
-        gender: row.gender || undefined,
-        date_of_birth: row.date_of_birth || undefined,
-        parent_name: row.parent_name || undefined,
-        parent_phone: row.parent_phone || undefined,
-        is_beam: row.is_beam?.toLowerCase() === "true",
-        is_scholarship: row.is_scholarship?.toLowerCase() === "true",
-        scholarship_percentage: parseFloat(row.scholarship_percentage) || 0,
+        first_name: normalizedRow.first_name || "",
+        last_name: normalizedRow.last_name || "",
+        gender: normalizedRow.gender || undefined,
+        date_of_birth: normalizedRow.date_of_birth || undefined,
+        parent_name: normalizedRow.parent_name || undefined,
+        parent_phone: normalizedRow.parent_phone || undefined,
+        is_beam: normalizedRow.is_beam?.toLowerCase() === "true" || normalizedRow.is_beam === "1",
+        is_scholarship: normalizedRow.is_scholarship?.toLowerCase() === "true" || normalizedRow.is_scholarship === "1",
+        scholarship_percentage: parseFloat(normalizedRow.scholarship_percentage) || 0,
         valid: true,
       };
 
@@ -114,21 +112,68 @@ export function BulkStudentUpload({ open, onOpenChange, classes, onSuccess }: Bu
       }
 
       return student;
-    });
+    }).filter(s => s.first_name || s.last_name); // Filter out completely empty rows
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const fileExtension = file.name.split('.').pop()?.toLowerCase();
+
     const reader = new FileReader();
     reader.onload = (event) => {
-      const text = event.target?.result as string;
-      const parsed = parseCSV(text);
-      setParsedData(parsed);
-      setStep("preview");
+      try {
+        if (fileExtension === 'csv') {
+          // Parse CSV
+          const text = event.target?.result as string;
+          const lines = text.trim().split("\n");
+          const headers = lines[0].toLowerCase().split(",").map(h => h.trim());
+          
+          const rows = lines.slice(1).map((line) => {
+            const values = line.split(",").map(v => v.trim());
+            const row: Record<string, string> = {};
+            headers.forEach((h, i) => {
+              row[h] = values[i] || "";
+            });
+            return row;
+          });
+          
+          const parsed = parseRows(rows);
+          setParsedData(parsed);
+          setStep("preview");
+        } else if (fileExtension === 'xlsx' || fileExtension === 'xls') {
+          // Parse Excel
+          const data = new Uint8Array(event.target?.result as ArrayBuffer);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+          const jsonData = XLSX.utils.sheet_to_json<Record<string, any>>(worksheet);
+          
+          const parsed = parseRows(jsonData);
+          setParsedData(parsed);
+          setStep("preview");
+        } else {
+          toast({
+            title: "Invalid file format",
+            description: "Please upload a CSV or Excel file (.csv, .xlsx, .xls)",
+            variant: "destructive",
+          });
+        }
+      } catch (error: any) {
+        toast({
+          title: "Error parsing file",
+          description: error.message || "Could not parse the uploaded file",
+          variant: "destructive",
+        });
+      }
     };
-    reader.readAsText(file);
+
+    if (fileExtension === 'csv') {
+      reader.readAsText(file);
+    } else {
+      reader.readAsArrayBuffer(file);
+    }
   };
 
   const handleImport = async () => {
@@ -272,7 +317,7 @@ export function BulkStudentUpload({ open, onOpenChange, classes, onSuccess }: Bu
                 <Input
                   ref={fileInputRef}
                   type="file"
-                  accept=".csv"
+                  accept=".csv,.xlsx,.xls"
                   onChange={handleFileUpload}
                   className="max-w-xs mx-auto"
                   disabled={!selectedClass}
