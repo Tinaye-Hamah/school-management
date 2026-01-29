@@ -40,7 +40,7 @@ export function DashboardLayout({
   userName = "User",
 }: DashboardLayoutProps) {
   const { user, schoolId } = useAuth();
-  const { notifications, unreadCount } = useNotifications();
+  const { notifications, unreadCount, markAsViewed } = useNotifications();
   const [school, setSchool] = useState<SchoolInfo | null>(null);
   const [profile, setProfile] = useState<ProfileInfo | null>(null);
 
@@ -127,7 +127,7 @@ export function DashboardLayout({
             )}
             
             {/* Notifications */}
-            <Popover>
+            <Popover onOpenChange={(open) => { if (open) markAsViewed(); }}>
               <PopoverTrigger asChild>
                 <Button variant="ghost" size="icon" className="relative">
                   <Bell className="h-5 w-5" />

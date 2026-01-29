@@ -1174,6 +1174,7 @@ export type Database = {
         Returns: boolean
       }
       is_superuser: { Args: { _user_id: string }; Returns: boolean }
+      is_teacher_owner: { Args: { _teacher_id: string }; Returns: boolean }
     }
     Enums: {
       app_role: "superuser" | "admin" | "teacher"
