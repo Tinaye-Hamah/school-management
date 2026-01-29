@@ -274,6 +274,7 @@ export default function TeacherSchemes() {
         activities: s.activities,
         resources: s.resources,
         assessment: s.assessment,
+        notes: (s as any).notes || null,
         class_name: s.classes?.name,
       }));
 
