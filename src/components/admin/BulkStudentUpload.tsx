@@ -31,6 +31,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import * as XLSX from "xlsx";
+import { generateBeamScholarshipPayment } from "@/utils/beamScholarshipPayments";
 
 interface ClassOption {
   id: string;
@@ -68,7 +69,7 @@ export function BulkStudentUpload({ open, onOpenChange, classes, onSuccess }: Bu
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { toast } = useToast();
-  const { schoolId } = useAuth();
+  const { schoolId, user } = useAuth();
 
   const downloadTemplate = () => {
     const headers = "first_name,last_name,gender,date_of_birth,parent_name,parent_phone,is_beam,is_scholarship,scholarship_percentage";
@@ -219,7 +220,7 @@ export function BulkStudentUpload({ open, onOpenChange, classes, onSuccess }: Bu
   };
 
   const handleImport = async () => {
-    if (!schoolId || !selectedClass) return;
+    if (!schoolId || !selectedClass || !user) return;
 
     const validStudents = parsedData.filter(s => s.valid);
     if (validStudents.length === 0) {
@@ -231,6 +232,7 @@ export function BulkStudentUpload({ open, onOpenChange, classes, onSuccess }: Bu
     setStep("importing");
     
     let imported = 0;
+    let paymentsGenerated = 0;
     const errors: string[] = [];
 
     for (const student of validStudents) {
@@ -244,7 +246,7 @@ export function BulkStudentUpload({ open, onOpenChange, classes, onSuccess }: Bu
         
         const studentNumber = `STU-${year}-${((count || 0) + imported + 1).toString().padStart(4, "0")}`;
 
-        const { error } = await supabase.from("students").insert({
+        const { data: newStudent, error } = await supabase.from("students").insert({
           school_id: schoolId,
           class_id: selectedClass,
           student_number: studentNumber,
@@ -258,12 +260,32 @@ export function BulkStudentUpload({ open, onOpenChange, classes, onSuccess }: Bu
           is_scholarship: student.is_scholarship,
           scholarship_percentage: student.scholarship_percentage,
           status: "active",
-        });
+        }).select().single();
 
         if (error) {
           errors.push(`${student.first_name} ${student.last_name}: ${error.message}`);
         } else {
           imported++;
+          
+          // Auto-generate payment for BEAM/scholarship students
+          if (newStudent && (student.is_beam || student.is_scholarship)) {
+            const paymentResult = await generateBeamScholarshipPayment(
+              {
+                id: newStudent.id,
+                school_id: schoolId,
+                first_name: student.first_name,
+                last_name: student.last_name,
+                is_beam: student.is_beam || false,
+                is_scholarship: student.is_scholarship || false,
+                scholarship_percentage: student.scholarship_percentage || 0,
+              },
+              user.id
+            );
+            
+            if (paymentResult.success) {
+              paymentsGenerated++;
+            }
+          }
         }
       } catch (err: any) {
         errors.push(`${student.first_name} ${student.last_name}: ${err.message}`);
@@ -277,13 +299,14 @@ export function BulkStudentUpload({ open, onOpenChange, classes, onSuccess }: Bu
     if (errors.length > 0) {
       toast({
         title: "Import completed with errors",
-        description: `${imported} students imported, ${errors.length} failed.`,
+        description: `${imported} students imported, ${errors.length} failed.${paymentsGenerated > 0 ? ` ${paymentsGenerated} BEAM/Scholarship payments generated.` : ""}`,
         variant: "destructive",
       });
     } else {
+      const paymentMsg = paymentsGenerated > 0 ? ` ${paymentsGenerated} BEAM/Scholarship payments auto-generated.` : "";
       toast({
         title: "Import successful",
-        description: `${imported} students imported successfully.`,
+        description: `${imported} students imported successfully.${paymentMsg}`,
       });
     }
 
