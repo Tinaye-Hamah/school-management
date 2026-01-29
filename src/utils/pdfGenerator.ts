@@ -57,110 +57,130 @@ export async function generateReceiptPDF(
   student: StudentInfo,
   payment: PaymentInfo
 ): Promise<Blob> {
-  const doc = new jsPDF();
-  const pageWidth = doc.internal.pageSize.getWidth();
-  let y = 20;
+  // Receipt size: 80mm width (thermal receipt), dynamic height
+  const receiptWidth = 80; // mm
+  const receiptHeight = 150; // mm - will be trimmed based on content
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: [receiptWidth, receiptHeight]
+  });
+  
+  const pageWidth = receiptWidth;
+  const margin = 5;
+  let y = 8;
 
   // Header with school name
-  doc.setFontSize(20);
+  doc.setFontSize(12);
   doc.setFont("helvetica", "bold");
-  doc.text(school.name, pageWidth / 2, y, { align: "center" });
-  y += 8;
+  const schoolName = doc.splitTextToSize(school.name, pageWidth - margin * 2);
+  doc.text(schoolName, pageWidth / 2, y, { align: "center" });
+  y += schoolName.length * 5;
 
   // School address
-  doc.setFontSize(10);
+  doc.setFontSize(7);
   doc.setFont("helvetica", "normal");
   if (school.address) {
-    doc.text(school.address, pageWidth / 2, y, { align: "center" });
-    y += 5;
+    const address = doc.splitTextToSize(school.address, pageWidth - margin * 2);
+    doc.text(address, pageWidth / 2, y, { align: "center" });
+    y += address.length * 3;
   }
   if (school.phone || school.email) {
     const contactInfo = [school.phone, school.email].filter(Boolean).join(" | ");
     doc.text(contactInfo, pageWidth / 2, y, { align: "center" });
-    y += 5;
+    y += 4;
   }
 
-  y += 10;
+  // Divider line
+  y += 2;
+  doc.setLineWidth(0.3);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 4;
 
   // Receipt title
-  doc.setFontSize(16);
-  doc.setFont("helvetica", "bold");
-  doc.text("OFFICIAL RECEIPT", pageWidth / 2, y, { align: "center" });
-  y += 15;
-
-  // Receipt details box
-  doc.setDrawColor(200);
-  doc.setLineWidth(0.5);
-  doc.rect(15, y, pageWidth - 30, 80);
-
-  y += 10;
-  const leftCol = 25;
-  const rightCol = pageWidth / 2 + 10;
-
-  // Left column
   doc.setFontSize(10);
   doc.setFont("helvetica", "bold");
-  doc.text("Receipt No:", leftCol, y);
+  doc.text("RECEIPT", pageWidth / 2, y, { align: "center" });
+  y += 6;
+
+  // Receipt number and date
+  doc.setFontSize(7);
   doc.setFont("helvetica", "normal");
-  doc.text(payment.receipt_number || "N/A", leftCol + 35, y);
-  y += 8;
+  doc.text(`No: ${payment.receipt_number || "N/A"}`, margin, y);
+  doc.text(format(new Date(payment.payment_date), "dd/MM/yyyy"), pageWidth - margin, y, { align: "right" });
+  y += 5;
+
+  // Divider
+  doc.setLineDashPattern([1, 1], 0);
+  doc.line(margin, y, pageWidth - margin, y);
+  doc.setLineDashPattern([], 0);
+  y += 4;
+
+  // Student info
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "bold");
+  doc.text("Student:", margin, y);
+  doc.setFont("helvetica", "normal");
+  doc.text(`${student.first_name} ${student.last_name}`, margin + 18, y);
+  y += 4;
 
   doc.setFont("helvetica", "bold");
-  doc.text("Date:", leftCol, y);
+  doc.text("ID:", margin, y);
   doc.setFont("helvetica", "normal");
-  doc.text(format(new Date(payment.payment_date), "d MMMM yyyy"), leftCol + 35, y);
-  y += 15;
-
-  doc.setFont("helvetica", "bold");
-  doc.text("Student Name:", leftCol, y);
-  doc.setFont("helvetica", "normal");
-  doc.text(`${student.first_name} ${student.last_name}`, leftCol + 35, y);
-  y += 8;
-
-  doc.setFont("helvetica", "bold");
-  doc.text("Student No:", leftCol, y);
-  doc.setFont("helvetica", "normal");
-  doc.text(student.student_number, leftCol + 35, y);
-  y += 8;
+  doc.text(student.student_number, margin + 18, y);
+  y += 4;
 
   if (student.class_name) {
     doc.setFont("helvetica", "bold");
-    doc.text("Class:", leftCol, y);
+    doc.text("Class:", margin, y);
     doc.setFont("helvetica", "normal");
-    doc.text(student.class_name, leftCol + 35, y);
-    y += 8;
+    doc.text(student.class_name, margin + 18, y);
+    y += 4;
   }
 
-  y += 10;
+  // Divider
+  y += 2;
+  doc.setLineDashPattern([1, 1], 0);
+  doc.line(margin, y, pageWidth - margin, y);
+  doc.setLineDashPattern([], 0);
+  y += 4;
 
   // Payment details
   doc.setFont("helvetica", "bold");
-  doc.text("Payment For:", leftCol, y);
+  doc.text("For:", margin, y);
   doc.setFont("helvetica", "normal");
-  doc.text(payment.fee_name || "School Fees", leftCol + 35, y);
-  y += 8;
+  const feeName = payment.fee_name || "School Fees";
+  doc.text(feeName, margin + 18, y);
+  y += 4;
 
   doc.setFont("helvetica", "bold");
-  doc.text("Amount Paid:", leftCol, y);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.text(`US$${payment.amount.toFixed(2)}`, leftCol + 35, y);
-  y += 8;
+  doc.text("Method:", margin, y);
+  doc.setFont("helvetica", "normal");
+  doc.text(payment.payment_method.replace("_", " ").toUpperCase(), margin + 18, y);
+  y += 6;
 
+  // Amount box
+  doc.setFillColor(240, 240, 240);
+  doc.rect(margin, y, pageWidth - margin * 2, 10, 'F');
   doc.setFontSize(10);
   doc.setFont("helvetica", "bold");
-  doc.text("Payment Method:", leftCol, y);
-  doc.setFont("helvetica", "normal");
-  doc.text(payment.payment_method.replace("_", " ").toUpperCase(), leftCol + 40, y);
-
-  y += 25;
+  doc.text("AMOUNT PAID", pageWidth / 2, y + 4, { align: "center" });
+  doc.setFontSize(12);
+  doc.text(`US$ ${payment.amount.toFixed(2)}`, pageWidth / 2, y + 9, { align: "center" });
+  y += 14;
 
   // Footer
-  doc.setFontSize(9);
+  doc.setFontSize(6);
   doc.setFont("helvetica", "italic");
-  doc.text("This is a computer-generated receipt.", pageWidth / 2, y, { align: "center" });
+  doc.text("Computer generated receipt", pageWidth / 2, y, { align: "center" });
+  y += 3;
+  doc.text("Thank you for your payment", pageWidth / 2, y, { align: "center" });
   y += 5;
-  doc.text("Thank you for your payment.", pageWidth / 2, y, { align: "center" });
+
+  // Final divider
+  doc.setLineDashPattern([1, 1], 0);
+  doc.line(margin, y, pageWidth - margin, y);
+  doc.setLineDashPattern([], 0);
 
   return doc.output("blob");
 }

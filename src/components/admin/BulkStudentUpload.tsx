@@ -308,22 +308,29 @@ export function BulkStudentUpload({ open, onOpenChange, classes, onSuccess }: Bu
                 </Button>
               </div>
 
-              <div className="border-2 border-dashed rounded-lg p-8 text-center">
+              <div 
+                className="border-2 border-dashed rounded-lg p-8 text-center cursor-pointer hover:border-primary hover:bg-muted/30 transition-colors"
+                onClick={() => selectedClass && fileInputRef.current?.click()}
+              >
                 <Upload className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <p className="text-lg font-medium mb-2">Upload CSV File</p>
+                <p className="text-lg font-medium mb-2">Upload CSV or Excel File</p>
                 <p className="text-sm text-muted-foreground mb-4">
-                  Drag and drop or click to select
+                  Click here to select a file (.csv, .xlsx, .xls)
                 </p>
                 <Input
                   ref={fileInputRef}
                   type="file"
                   accept=".csv,.xlsx,.xls"
                   onChange={handleFileUpload}
-                  className="max-w-xs mx-auto"
+                  className="hidden"
                   disabled={!selectedClass}
                 />
+                <Button variant="outline" disabled={!selectedClass} type="button">
+                  <Upload className="h-4 w-4 mr-2" />
+                  Choose File
+                </Button>
                 {!selectedClass && (
-                  <p className="text-sm text-amber-600 mt-2">
+                  <p className="text-sm text-amber-600 mt-4">
                     Please select a class first
                   </p>
                 )}
