@@ -1,19 +1,12 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { School, ArrowLeft, Mail, Lock, User, Loader2, Key } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Eye, EyeOff, Key, Check } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import signupIllustration from "@/assets/auth-signup-illustration.png";
+import loginIllustration from "@/assets/auth-login-illustration.png";
 
 type AuthMode = "login" | "signup";
 type AppRole = "admin" | "teacher";
@@ -26,13 +19,17 @@ export default function Auth() {
   const [role, setRole] = useState<AppRole | "">("");
   const [inviteCode, setInviteCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [agreeTerms, setAgreeTerms] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   
   const navigate = useNavigate();
   const { signIn, signUp, user, loading, isSuperuser, isAdmin, isTeacher } = useAuth();
   const { toast } = useToast();
 
-  // Check for pending registration status
-  const [hasPendingRegistration, setHasPendingRegistration] = useState(false);
+  // Validation states
+  const isValidEmail = email.includes("@") && email.includes(".");
+  const isValidName = fullName.length >= 2;
 
   useEffect(() => {
     const checkPendingRegistration = async () => {
@@ -43,9 +40,7 @@ export default function Auth() {
           .eq("user_id", user.id)
           .maybeSingle();
 
-        // Only redirect to pending page if status is actually "pending"
         if (data && data.status === "pending") {
-          setHasPendingRegistration(true);
           navigate("/pending-approval", { replace: true });
         }
       }
@@ -56,7 +51,6 @@ export default function Auth() {
     }
   }, [user, loading, isSuperuser, isAdmin, isTeacher, navigate]);
 
-  // Redirect if already logged in with role
   useEffect(() => {
     if (!loading && user) {
       const redirectTimer = setTimeout(() => {
@@ -84,27 +78,23 @@ export default function Auth() {
           // Will redirect via useEffect
         }
       } else {
-        if (!role || !inviteCode) {
+        if (!role || !inviteCode || !agreeTerms) {
           toast({
             title: "Missing information",
-            description: "Please fill in all required fields.",
+            description: "Please fill in all required fields and agree to the terms.",
             variant: "destructive",
           });
           setIsSubmitting(false);
           return;
         }
 
-        // Verify invite code and get school
         const codeToCheck = inviteCode.toUpperCase().trim();
-        console.log("Checking invite code:", codeToCheck);
         
         const { data: schoolData, error: schoolError } = await supabase
           .from("schools")
           .select("id, name, invite_code")
           .eq("invite_code", codeToCheck)
           .maybeSingle();
-
-        console.log("School lookup result:", { schoolData, schoolError });
 
         if (schoolError || !schoolData) {
           toast({
@@ -116,7 +106,6 @@ export default function Auth() {
           return;
         }
 
-        // Sign up the user
         const { error: signUpError } = await signUp(
           email,
           password,
@@ -130,7 +119,6 @@ export default function Auth() {
           return;
         }
 
-        // Auto-login after signup
         const { error: signInError } = await signIn(email, password);
         
         if (signInError) {
@@ -138,11 +126,10 @@ export default function Auth() {
           return;
         }
 
-        // Create pending registration (user is now logged in)
         const { data: { user: currentUser } } = await supabase.auth.getUser();
         
         if (currentUser) {
-          const { error: pendingError } = await supabase
+          await supabase
             .from("pending_users")
             .insert({
               user_id: currentUser.id,
@@ -151,10 +138,6 @@ export default function Auth() {
               requested_role: role,
               school_id: schoolData.id,
             });
-
-          if (pendingError) {
-            console.error("Pending registration error:", pendingError);
-          }
         }
 
         toast({
@@ -170,183 +153,210 @@ export default function Auth() {
   };
 
   return (
-    <div className="min-h-screen flex">
-      {/* Left Panel - Branding */}
-      <div className="hidden lg:flex lg:w-1/2 gradient-hero relative">
-        <div className="absolute inset-0 opacity-30 bg-pattern" />
-        
-        <div className="relative flex flex-col justify-center px-12 lg:px-16">
-          <div className="flex items-center gap-3 mb-12">
-            <div className="flex h-14 w-14 items-center justify-center rounded-xl gradient-primary shadow-lg">
-              <School className="h-7 w-7 text-primary-foreground" />
-            </div>
-            <span className="font-display text-3xl font-bold text-primary-foreground">
-              EduManage Pro
-            </span>
-          </div>
-          
-          <h1 className="font-display text-4xl font-bold text-primary-foreground mb-6">
-            Empowering Zimbabwean Rural Education
+    <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: "#C4A77D" }}>
+      <div className="w-full max-w-5xl bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col lg:flex-row">
+        {/* Left Panel - Form */}
+        <div className="flex-1 p-8 lg:p-12">
+          <h1 className="text-3xl font-bold text-gray-900 mb-8">
+            {mode === "login" ? "Login" : "Sign Up"}
           </h1>
-          <p className="text-lg text-primary-foreground/80 max-w-md">
-            A comprehensive school management system designed for Zimbabwean primary and secondary schools. 
-            Manage learners, teachers, finances, and more—all from one platform.
-          </p>
 
-          <div className="mt-12 space-y-4">
-            {[
-              "Complete learner & teacher management",
-              "Fee tracking in USD/ZiG with EcoCash support",
-              "SMS notifications via Econet/NetOne",
-              "ZIMSEC-aligned scheme book tools",
-            ].map((feature) => (
-              <div key={feature} className="flex items-center gap-3">
-                <div className="h-2 w-2 rounded-full bg-accent" />
-                <span className="text-primary-foreground/80">{feature}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Right Panel - Auth Form */}
-      <div className="flex-1 flex items-center justify-center p-8">
-        <div className="w-full max-w-md space-y-8">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to Home
-          </Link>
-
-          <div className="space-y-2">
-            <h2 className="font-display text-3xl font-bold">
-              {mode === "login" ? "Welcome back" : "Join your school"}
-            </h2>
-            <p className="text-muted-foreground">
-              {mode === "login"
-                ? "Sign in to access your dashboard"
-                : "Enter your school's invite code to register"}
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-6">
             {mode === "signup" && (
               <>
+                {/* Full Name */}
                 <div className="space-y-2">
-                  <Label htmlFor="name">Full Name</Label>
+                  <label className="text-sm font-semibold text-gray-900 uppercase tracking-wide">
+                    Full Name
+                  </label>
                   <div className="relative">
-                    <User className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                    <Input
-                      id="name"
+                    <input
                       type="text"
-                      placeholder="John Doe"
-                      className="pl-10"
+                      placeholder="Tinaye Hamandishe"
+                      className="w-full pb-2 border-b-2 border-gray-300 focus:border-teal-600 outline-none text-gray-600 placeholder:text-gray-400 bg-transparent"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       required
                     />
+                    {isValidName && (
+                      <Check className="absolute right-0 top-1/2 -translate-y-1/2 h-5 w-5 text-teal-600" />
+                    )}
                   </div>
                 </div>
 
+                {/* School Invite Code */}
                 <div className="space-y-2">
-                  <Label htmlFor="inviteCode">School Invite Code</Label>
+                  <label className="text-sm font-semibold text-gray-900 uppercase tracking-wide">
+                    School Invite Code
+                  </label>
                   <div className="relative">
-                    <Key className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                    <Input
-                      id="inviteCode"
+                    <Key className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-5 text-amber-500" />
+                    <input
                       type="text"
-                      placeholder="e.g., ABC12345"
-                      className="pl-10 uppercase"
+                      placeholder="E.G., ABC12345"
+                      className="w-full pl-8 pb-2 border-b-2 border-gray-300 focus:border-teal-600 outline-none text-gray-600 placeholder:text-gray-400 bg-transparent uppercase"
                       value={inviteCode}
                       onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
                       required
                     />
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Ask your school administrator for the invite code
+                  <p className="text-xs text-gray-500 italic">
+                    Ask Your School Administrator for invite code
                   </p>
                 </div>
               </>
             )}
 
+            {/* Email */}
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <label className="text-sm font-semibold text-gray-900 uppercase tracking-wide">
+                {mode === "signup" ? "Email Address" : "Email"}
+              </label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                <Input
-                  id="email"
+                <input
                   type="email"
-                  placeholder="you@school.com"
-                  className="pl-10"
+                  placeholder="johndoe@ronga.com"
+                  className="w-full pb-2 border-b-2 border-gray-300 focus:border-teal-600 outline-none text-gray-600 placeholder:text-gray-400 bg-transparent"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
                 />
+                {isValidEmail && (
+                  <Check className="absolute right-0 top-1/2 -translate-y-1/2 h-5 w-5 text-teal-600" />
+                )}
               </div>
             </div>
 
+            {/* Password */}
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+              <label className="text-sm font-semibold text-gray-900 uppercase tracking-wide">
+                Password
+              </label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                <Input
-                  id="password"
-                  type="password"
+                <input
+                  type={showPassword ? "text" : "password"}
                   placeholder="••••••••"
-                  className="pl-10"
+                  className="w-full pb-2 border-b-2 border-gray-300 focus:border-teal-600 outline-none text-gray-600 placeholder:text-gray-400 bg-transparent pr-10"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   minLength={6}
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-0 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
               </div>
             </div>
 
             {mode === "signup" && (
-              <div className="space-y-2">
-                <Label htmlFor="role">Register as</Label>
-                <Select value={role} onValueChange={(v) => setRole(v as AppRole)} required>
-                  <SelectTrigger id="role">
-                    <SelectValue placeholder="Select your role" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="admin">School Administrator</SelectItem>
-                    <SelectItem value="teacher">Teacher</SelectItem>
-                  </SelectContent>
-                </Select>
+              <>
+                {/* Register As */}
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-gray-900 uppercase tracking-wide">
+                    Register As
+                  </label>
+                  <select
+                    className="w-full pb-2 border-b-2 border-gray-300 focus:border-teal-600 outline-none text-gray-600 bg-transparent cursor-pointer"
+                    value={role}
+                    onChange={(e) => setRole(e.target.value as AppRole)}
+                    required
+                  >
+                    <option value="">Select your role</option>
+                    <option value="admin">School Administrator</option>
+                    <option value="teacher">Teacher</option>
+                  </select>
+                </div>
+
+                {/* Terms Checkbox */}
+                <div className="flex items-center gap-3">
+                  <Checkbox
+                    id="terms"
+                    checked={agreeTerms}
+                    onCheckedChange={(checked) => setAgreeTerms(checked as boolean)}
+                    className="data-[state=checked]:bg-teal-600 data-[state=checked]:border-teal-600"
+                  />
+                  <label htmlFor="terms" className="text-sm text-gray-700 cursor-pointer">
+                    I agree to the Terms & Conditions
+                  </label>
+                </div>
+              </>
+            )}
+
+            {mode === "login" && (
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Checkbox
+                    id="remember"
+                    checked={rememberMe}
+                    onCheckedChange={(checked) => setRememberMe(checked as boolean)}
+                    className="data-[state=checked]:bg-teal-600 data-[state=checked]:border-teal-600"
+                  />
+                  <label htmlFor="remember" className="text-sm text-gray-700 cursor-pointer">
+                    Remember me
+                  </label>
+                </div>
+                <button type="button" className="text-sm text-gray-700 underline hover:text-teal-600">
+                  Forgot Password
+                </button>
               </div>
             )}
 
-            <Button 
-              type="submit" 
-              className="w-full" 
-              size="lg"
-              disabled={isSubmitting || (mode === "signup" && (!inviteCode || !role))}
-            >
-              {isSubmitting ? (
+            {/* Buttons */}
+            <div className="flex gap-4 pt-4">
+              {mode === "login" ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  {mode === "login" ? "Signing in..." : "Submitting..."}
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="flex-1 py-3 px-6 rounded-full font-semibold text-white transition-all disabled:opacity-50"
+                    style={{ backgroundColor: "#1A7A7A" }}
+                  >
+                    {isSubmitting ? "Signing in..." : "Login"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMode("signup")}
+                    className="flex-1 py-3 px-6 rounded-full font-semibold border-2 transition-all hover:bg-gray-50"
+                    style={{ borderColor: "#1A7A7A", color: "#1A7A7A" }}
+                  >
+                    Sign Up
+                  </button>
                 </>
               ) : (
-                mode === "login" ? "Sign In" : "Submit Registration"
+                <>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting || !agreeTerms}
+                    className="flex-1 py-3 px-6 rounded-full font-semibold text-white transition-all disabled:opacity-50"
+                    style={{ backgroundColor: "#1A7A7A" }}
+                  >
+                    {isSubmitting ? "Submitting..." : "Sign Up"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMode("login")}
+                    className="flex-1 py-3 px-6 rounded-full font-semibold border-2 transition-all hover:bg-gray-50"
+                    style={{ borderColor: "#1A7A7A", color: "#1A7A7A" }}
+                  >
+                    Login
+                  </button>
+                </>
               )}
-            </Button>
+            </div>
           </form>
+        </div>
 
-          <div className="text-center">
-            <button
-              type="button"
-              onClick={() => setMode(mode === "login" ? "signup" : "login")}
-              className="text-sm text-primary hover:underline"
-            >
-              {mode === "login"
-                ? "Don't have an account? Sign up"
-                : "Already have an account? Sign in"}
-            </button>
-          </div>
+        {/* Right Panel - Illustration */}
+        <div className="hidden lg:flex flex-1 items-center justify-center p-8">
+          <img
+            src={mode === "signup" ? signupIllustration : loginIllustration}
+            alt="School Management Platform"
+            className="max-w-full max-h-[500px] object-contain rounded-2xl"
+          />
         </div>
       </div>
     </div>
