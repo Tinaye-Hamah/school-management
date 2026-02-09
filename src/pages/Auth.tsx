@@ -351,11 +351,12 @@ export default function Auth() {
         </div>
 
         {/* Right Panel - Illustration */}
-        <div className="hidden lg:flex flex-1 items-center justify-center p-8">
+        <div className="hidden lg:flex flex-1 items-center justify-center bg-gradient-to-br from-sky-50 to-teal-50 p-4">
           <img
             src={mode === "signup" ? signupIllustration : loginIllustration}
             alt="School Management Platform"
-            className="max-w-full max-h-[500px] object-contain rounded-2xl"
+            className="w-full h-full object-cover rounded-2xl shadow-lg"
+            style={{ maxHeight: "100%", minHeight: "400px" }}
           />
         </div>
       </div>
