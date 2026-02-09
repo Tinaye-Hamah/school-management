@@ -1,14 +1,13 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Eye, EyeOff, Key, Check } from "lucide-react";
+import { Eye, EyeOff, Key, Check, Loader2, ArrowLeft } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import signupIllustration from "@/assets/auth-signup-illustration.png";
-import loginIllustration from "@/assets/auth-login-illustration.png";
+import authIllustration from "@/assets/auth-illustration.png";
 
-type AuthMode = "login" | "signup";
+type AuthMode = "login" | "signup" | "forgot-password";
 type AppRole = "admin" | "teacher";
 
 export default function Auth() {
@@ -67,8 +66,51 @@ export default function Auth() {
     }
   }, [user, loading, isSuperuser, isAdmin, isTeacher, navigate]);
 
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!email || !isValidEmail) {
+      toast({
+        title: "Invalid email",
+        description: "Please enter a valid email address.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/auth?mode=reset`,
+      });
+
+      if (error) {
+        toast({
+          title: "Error",
+          description: error.message,
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Check your email",
+          description: "We've sent you a password reset link. Please check your inbox.",
+        });
+        setMode("login");
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    if (mode === "forgot-password") {
+      handleForgotPassword(e);
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -152,16 +194,41 @@ export default function Auth() {
     }
   };
 
+  const getTitle = () => {
+    switch (mode) {
+      case "login": return "Login";
+      case "signup": return "Sign Up";
+      case "forgot-password": return "Reset Password";
+    }
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: "#C4A77D" }}>
       <div className="w-full max-w-5xl bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col lg:flex-row">
         {/* Left Panel - Form */}
         <div className="flex-1 p-8 lg:p-12">
-          <h1 className="text-3xl font-bold text-gray-900 mb-8">
-            {mode === "login" ? "Login" : "Sign Up"}
-          </h1>
+          {mode === "forgot-password" && (
+            <button
+              type="button"
+              onClick={() => setMode("login")}
+              className="flex items-center gap-2 text-sm text-gray-600 hover:text-teal-600 mb-4 transition-colors"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to Login
+            </button>
+          )}
 
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            {getTitle()}
+          </h1>
+          
+          {mode === "forgot-password" && (
+            <p className="text-gray-500 mb-8">
+              Enter your email address and we'll send you a link to reset your password.
+            </p>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-6 mt-6">
             {mode === "signup" && (
               <>
                 {/* Full Name */}
@@ -227,30 +294,32 @@ export default function Auth() {
               </div>
             </div>
 
-            {/* Password */}
-            <div className="space-y-2">
-              <label className="text-sm font-semibold text-gray-900 uppercase tracking-wide">
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
-                  className="w-full pb-2 border-b-2 border-gray-300 focus:border-teal-600 outline-none text-gray-600 placeholder:text-gray-400 bg-transparent pr-10"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  minLength={6}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                </button>
+            {/* Password - only for login and signup */}
+            {mode !== "forgot-password" && (
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-gray-900 uppercase tracking-wide">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    placeholder="••••••••"
+                    className="w-full pb-2 border-b-2 border-gray-300 focus:border-teal-600 outline-none text-gray-600 placeholder:text-gray-400 bg-transparent pr-10"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    minLength={6}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-0 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             {mode === "signup" && (
               <>
@@ -299,7 +368,11 @@ export default function Auth() {
                     Remember me
                   </label>
                 </div>
-                <button type="button" className="text-sm text-gray-700 underline hover:text-teal-600">
+                <button 
+                  type="button" 
+                  onClick={() => setMode("forgot-password")}
+                  className="text-sm text-gray-700 underline hover:text-teal-600 transition-colors"
+                >
                   Forgot Password
                 </button>
               </div>
@@ -307,15 +380,38 @@ export default function Auth() {
 
             {/* Buttons */}
             <div className="flex gap-4 pt-4">
-              {mode === "login" ? (
+              {mode === "forgot-password" ? (
+                <button
+                  type="submit"
+                  disabled={isSubmitting || !isValidEmail}
+                  className="flex-1 py-3 px-6 rounded-full font-semibold text-white transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                  style={{ backgroundColor: "#1A7A7A" }}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Sending...
+                    </>
+                  ) : (
+                    "Send Reset Link"
+                  )}
+                </button>
+              ) : mode === "login" ? (
                 <>
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex-1 py-3 px-6 rounded-full font-semibold text-white transition-all disabled:opacity-50"
+                    className="flex-1 py-3 px-6 rounded-full font-semibold text-white transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                     style={{ backgroundColor: "#1A7A7A" }}
                   >
-                    {isSubmitting ? "Signing in..." : "Login"}
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Signing in...
+                      </>
+                    ) : (
+                      "Login"
+                    )}
                   </button>
                   <button
                     type="button"
@@ -331,10 +427,17 @@ export default function Auth() {
                   <button
                     type="submit"
                     disabled={isSubmitting || !agreeTerms}
-                    className="flex-1 py-3 px-6 rounded-full font-semibold text-white transition-all disabled:opacity-50"
+                    className="flex-1 py-3 px-6 rounded-full font-semibold text-white transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                     style={{ backgroundColor: "#1A7A7A" }}
                   >
-                    {isSubmitting ? "Submitting..." : "Sign Up"}
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Submitting...
+                      </>
+                    ) : (
+                      "Sign Up"
+                    )}
                   </button>
                   <button
                     type="button"
@@ -351,12 +454,11 @@ export default function Auth() {
         </div>
 
         {/* Right Panel - Illustration */}
-        <div className="hidden lg:flex flex-1 items-center justify-center bg-gradient-to-br from-sky-50 to-teal-50 p-4">
+        <div className="hidden lg:flex flex-1 items-center justify-center overflow-hidden">
           <img
-            src={mode === "signup" ? signupIllustration : loginIllustration}
-            alt="School Management Platform"
-            className="w-full h-full object-cover rounded-2xl shadow-lg"
-            style={{ maxHeight: "100%", minHeight: "400px" }}
+            src={authIllustration}
+            alt="Ronga - Smart School Management Platform"
+            className="w-full h-full object-cover"
           />
         </div>
       </div>
