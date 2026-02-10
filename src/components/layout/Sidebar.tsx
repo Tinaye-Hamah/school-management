@@ -19,6 +19,7 @@ import {
   CreditCard,
   Shield,
   HelpCircle,
+  Power,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -62,8 +63,8 @@ const roleConfig = {
   },
   admin: {
     links: adminLinks,
-    title: "School Admin",
-    subtitle: "Management Portal",
+    title: "Ronga",
+    subtitle: "Smart School Management Made Simple",
   },
   teacher: {
     links: teacherLinks,
@@ -84,18 +85,18 @@ export function Sidebar({ role, schoolName }: SidebarProps) {
   };
 
   return (
-    <aside className="fixed left-0 top-0 z-40 h-screen w-64 bg-sidebar">
+    <aside className="fixed left-0 top-0 z-40 h-screen w-64 bg-sidebar border-r border-sidebar-border">
       <div className="flex h-full flex-col">
         {/* Logo Section */}
         <div className="flex h-20 items-center gap-3 border-b border-sidebar-border px-6">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl gradient-primary">
-            <School className="h-5 w-5 text-primary-foreground" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: "hsl(180 65% 30%)" }}>
+            <School className="h-5 w-5 text-white" />
           </div>
           <div>
             <h1 className="font-display text-lg font-bold text-sidebar-foreground">
               {config.title}
             </h1>
-            <p className="text-xs text-sidebar-foreground/60">
+            <p className="text-xs text-sidebar-foreground/50">
               {schoolName || config.subtitle}
             </p>
           </div>
@@ -125,9 +126,9 @@ export function Sidebar({ role, schoolName }: SidebarProps) {
         <div className="border-t border-sidebar-border p-4">
           <button
             onClick={handleSignOut}
-            className="nav-link w-full text-destructive hover:text-destructive hover:bg-destructive/10"
+            className="flex items-center gap-3 px-4 py-3 rounded-lg w-full text-sidebar-foreground/70 hover:text-destructive hover:bg-destructive/10 transition-all duration-200"
           >
-            <LogOut className="h-5 w-5" />
+            <Power className="h-5 w-5" />
             <span>Sign Out</span>
           </button>
         </div>
