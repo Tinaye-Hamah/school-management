@@ -1,12 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { StatCard } from "@/components/dashboard/StatCard";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
-import { QuickActions } from "@/components/dashboard/QuickActions";
 import { PendingUsersSection } from "@/components/admin/PendingUsersSection";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   Users,
@@ -16,14 +13,12 @@ import {
   UserPlus,
   MessageSquare,
   Receipt,
-  ClipboardList,
   Loader2,
   Copy,
   Key,
   Calendar,
   AlertTriangle,
-  CheckCircle,
-  Clock,
+  Monitor,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -87,7 +82,6 @@ export default function AdminDashboard() {
       
       setLoading(true);
 
-      // Fetch school name, invite code, subscription, and SMS info
       const { data: schoolData } = await supabase
         .from("schools")
         .select("name, invite_code, subscription_status, subscription_expires_at, sms_quota, sms_used")
@@ -117,21 +111,18 @@ export default function AdminDashboard() {
         });
       }
 
-      // Fetch students count
       const { count: studentsCount } = await supabase
         .from("students")
         .select("*", { count: "exact", head: true })
         .eq("school_id", schoolId)
         .eq("status", "active");
 
-      // Fetch teachers count
       const { count: teachersCount } = await supabase
         .from("teachers")
         .select("*", { count: "exact", head: true })
         .eq("school_id", schoolId)
         .eq("status", "active");
 
-      // Fetch total fees collected
       const { data: payments } = await supabase
         .from("payments")
         .select("amount")
@@ -140,7 +131,6 @@ export default function AdminDashboard() {
 
       const totalFees = payments?.reduce((sum, p) => sum + Number(p.amount), 0) || 0;
 
-      // Fetch active classes count
       const { count: classesCount } = await supabase
         .from("classes")
         .select("*", { count: "exact", head: true })
@@ -153,7 +143,6 @@ export default function AdminDashboard() {
         activeClasses: classesCount || 0,
       });
 
-      // Fetch recent students for activity
       const { data: recentStudents } = await supabase
         .from("students")
         .select("id, first_name, last_name, created_at")
@@ -161,7 +150,6 @@ export default function AdminDashboard() {
         .order("created_at", { ascending: false })
         .limit(3);
 
-      // Fetch recent payments
       const { data: recentPayments } = await supabase
         .from("payments")
         .select("id, amount, created_at, student_id")
@@ -195,11 +183,6 @@ export default function AdminDashboard() {
         });
       }
 
-      // Sort by time
-      activityItems.sort((a, b) => {
-        return 0; // Already sorted from queries
-      });
-
       setActivities(activityItems.slice(0, 5));
       setLoading(false);
     };
@@ -223,61 +206,6 @@ export default function AdminDashboard() {
     });
   };
 
-  const quickActions = [
-    { 
-      id: "1", 
-      label: "Add Student", 
-      icon: <UserPlus />, 
-      variant: "primary" as const,
-      onClick: () => navigate("/admin/students"),
-    },
-    { 
-      id: "2", 
-      label: "Send SMS", 
-      icon: <MessageSquare />,
-      onClick: () => navigate("/admin/communication"),
-    },
-    { 
-      id: "3", 
-      label: "Record Payment", 
-      icon: <Receipt />,
-      onClick: () => navigate("/admin/finances"),
-    },
-    { 
-      id: "4", 
-      label: "Manage Classes", 
-      icon: <BookOpen />,
-      onClick: () => navigate("/admin/classes"),
-    },
-  ];
-
-  const statCards = [
-    {
-      title: "Total Students",
-      value: loading ? "..." : stats.totalStudents.toString(),
-      icon: <Users className="h-6 w-6" />,
-      variant: "primary" as const,
-    },
-    {
-      title: "Teachers",
-      value: loading ? "..." : stats.totalTeachers.toString(),
-      icon: <GraduationCap className="h-6 w-6" />,
-      variant: "secondary" as const,
-    },
-    {
-      title: "Fees Collected",
-      value: loading ? "..." : `US$${stats.feesCollected.toLocaleString()}`,
-      icon: <DollarSign className="h-6 w-6" />,
-      variant: "accent" as const,
-    },
-    {
-      title: "Active Classes",
-      value: loading ? "..." : stats.activeClasses.toString(),
-      icon: <BookOpen className="h-6 w-6" />,
-      variant: "default" as const,
-    },
-  ];
-
   return (
     <DashboardLayout
       role="admin"
@@ -285,155 +213,216 @@ export default function AdminDashboard() {
       userName="School Admin"
     >
       <div className="space-y-6">
+        {/* Header */}
         <div>
-          <h1 className="font-display text-3xl font-bold">School Dashboard</h1>
+          <h1 className="font-display text-3xl font-bold text-foreground">Dashboard</h1>
           <p className="text-muted-foreground mt-1">
             Welcome back! Here's what's happening at your school today.
           </p>
         </div>
 
-        {/* Subscription & SMS Status Cards */}
-        <div className="grid gap-4 md:grid-cols-2">
+        {/* Top Row: Subscription, SMS Quota, Invite Code */}
+        <div className="grid gap-4 md:grid-cols-3">
           {/* Subscription Status */}
-          <Card className={`${
-            subscription.status === 'expired' || subscription.status === 'suspended' 
-              ? 'border-destructive bg-destructive/5' 
-              : subscription.daysRemaining !== null && subscription.daysRemaining <= 7
-                ? 'border-warning bg-warning/5'
-                : 'border-primary/20 bg-primary/5'
-          }`}>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <Calendar className="h-4 w-4" />
-                Subscription Status
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <Badge variant={
-                      subscription.status === 'active' ? 'default' :
-                      subscription.status === 'trial' ? 'secondary' :
-                      'destructive'
-                    }>
-                      {subscription.status.charAt(0).toUpperCase() + subscription.status.slice(1)}
-                    </Badge>
-                  </div>
+          <Card className="border-2 border-primary/30 bg-primary/5 shadow-sm">
+            <CardContent className="p-5">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+                  <Monitor className="h-5 w-5 text-primary" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm font-semibold text-foreground">Subscription Status</p>
+                  <Badge
+                    variant={
+                      subscription.status === "active" ? "default" :
+                      subscription.status === "trial" ? "secondary" :
+                      "destructive"
+                    }
+                    className="mt-1"
+                  >
+                    {subscription.status.charAt(0).toUpperCase() + subscription.status.slice(1)}
+                  </Badge>
                   {subscription.expiresAt && (
-                    <p className="text-sm text-muted-foreground">
-                      {isPast(subscription.expiresAt) 
-                        ? `Expired on ${format(subscription.expiresAt, 'MMM d, yyyy')}`
-                        : `Expires ${format(subscription.expiresAt, 'MMM d, yyyy')}`
-                      }
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {isPast(subscription.expiresAt)
+                        ? `Expired on ${format(subscription.expiresAt, "MMM d, yyyy")}`
+                        : `Expires ${format(subscription.expiresAt, "MMM d, yyyy")}`}
                     </p>
                   )}
                 </div>
-                {subscription.daysRemaining !== null && (
-                  <div className="text-right">
-                    {subscription.daysRemaining > 0 ? (
-                      <>
-                        <p className={`text-2xl font-bold ${
-                          subscription.daysRemaining <= 7 ? 'text-warning' : 'text-primary'
-                        }`}>
-                          {subscription.daysRemaining}
-                        </p>
-                        <p className="text-xs text-muted-foreground">days left</p>
-                      </>
-                    ) : (
-                      <div className="flex items-center gap-1 text-destructive">
-                        <AlertTriangle className="h-5 w-5" />
-                        <span className="font-medium">Expired</span>
-                      </div>
-                    )}
-                  </div>
+                {subscription.daysRemaining !== null && subscription.daysRemaining <= 0 && (
+                  <AlertTriangle className="h-5 w-5 text-destructive" />
                 )}
               </div>
             </CardContent>
           </Card>
 
           {/* SMS Quota */}
-          <Card className={`${
-            subscription.smsRemaining === 0 
-              ? 'border-destructive bg-destructive/5'
-              : subscription.smsRemaining <= 10
-                ? 'border-warning bg-warning/5'
-                : 'border-primary/20 bg-primary/5'
-          }`}>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <MessageSquare className="h-4 w-4" />
-                SMS Quota
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">
-                    {subscription.smsUsed} of {subscription.smsQuota} used
-                  </span>
-                  <Badge variant={
-                    subscription.smsRemaining === 0 ? 'destructive' :
-                    subscription.smsRemaining <= 10 ? 'secondary' : 'default'
-                  }>
-                    {subscription.smsRemaining} remaining
-                  </Badge>
+          <Card className="border border-border shadow-sm">
+            <CardContent className="p-5">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+                  <MessageSquare className="h-5 w-5 text-primary" />
                 </div>
-                <Progress 
-                  value={(subscription.smsUsed / subscription.smsQuota) * 100} 
-                  className="h-2"
-                />
-                {subscription.smsRemaining === 0 && (
-                  <p className="text-xs text-destructive flex items-center gap-1">
-                    <AlertTriangle className="h-3 w-3" />
-                    No SMS remaining. Contact support to add more.
+                <div className="flex-1">
+                  <p className="text-sm font-semibold text-foreground">SMS Quota</p>
+                  <p className="text-lg font-bold text-foreground mt-1">
+                    {subscription.smsRemaining} <span className="text-sm font-normal text-muted-foreground">sms remaining</span>
                   </p>
+                </div>
+                {subscription.smsRemaining === 0 && (
+                  <AlertTriangle className="h-5 w-5 text-destructive" />
                 )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Invite Code */}
+          <Card className="border border-border shadow-sm">
+            <CardContent className="p-5">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+                  <Key className="h-5 w-5 text-primary" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm font-semibold text-foreground">School Invite Code</p>
+                  <div className="flex items-center gap-2 mt-1">
+                    <div className="flex items-center gap-1.5 bg-muted rounded-md px-3 py-1.5">
+                      <Key className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span className="font-mono font-bold text-sm text-foreground">{inviteCode || "—"}</span>
+                    </div>
+                    {inviteCode && (
+                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={copyInviteCode}>
+                        <Copy className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
               </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* Invite Code Card */}
-        {inviteCode && (
-          <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Key className="h-5 w-5 text-primary" />
-              <div>
-                <p className="text-sm text-muted-foreground">School Invite Code</p>
-                <p className="font-mono font-bold text-lg">{inviteCode}</p>
-              </div>
-            </div>
-            <Button variant="outline" size="sm" onClick={copyInviteCode}>
-              <Copy className="h-4 w-4 mr-2" />
-              Copy
-            </Button>
-          </div>
-        )}
-
         {/* Pending Users Section */}
         <PendingUsersSection />
 
-        {/* Stats Grid */}
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {statCards.map((stat) => (
-            <StatCard key={stat.title} {...stat} />
-          ))}
+        {/* Stats Row */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Total Students */}
+          <Card className="border border-border shadow-sm">
+            <CardContent className="p-5">
+              <p className="text-sm font-semibold text-primary mb-2">Total Students</p>
+              <div className="flex items-center justify-between">
+                <div className="bg-muted rounded-lg px-4 py-2">
+                  <span className="text-2xl font-bold text-foreground">
+                    {loading ? "..." : stats.totalStudents}
+                  </span>
+                </div>
+                <Users className="h-8 w-8 text-primary/60" />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Total Teachers */}
+          <Card className="border border-border shadow-sm">
+            <CardContent className="p-5">
+              <p className="text-sm font-semibold text-primary mb-2">Total Teachers</p>
+              <div className="flex items-center justify-between">
+                <div className="bg-muted rounded-lg px-4 py-2">
+                  <span className="text-2xl font-bold text-foreground">
+                    {loading ? "..." : stats.totalTeachers}
+                  </span>
+                </div>
+                <GraduationCap className="h-8 w-8 text-primary/60" />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Active Classes */}
+          <Card className="border border-border shadow-sm">
+            <CardContent className="p-5">
+              <p className="text-sm font-semibold text-primary mb-2">Active Classes</p>
+              <div className="flex items-center justify-between">
+                <div className="bg-muted rounded-lg px-4 py-2">
+                  <span className="text-2xl font-bold text-foreground">
+                    {loading ? "..." : stats.activeClasses}
+                  </span>
+                </div>
+                <BookOpen className="h-8 w-8 text-primary/60" />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Fees Collected - Gold/Amber */}
+          <Card className="border-0 shadow-sm" style={{ background: "linear-gradient(135deg, hsl(38 92% 50%), hsl(43 96% 56%))" }}>
+            <CardContent className="p-5">
+              <p className="text-sm font-semibold text-white/90 mb-2">Fees Collected</p>
+              <div className="flex items-center justify-between">
+                <div className="bg-white/20 rounded-lg px-4 py-2">
+                  <span className="text-2xl font-bold text-white">
+                    {loading ? "..." : `US$${stats.feesCollected.toLocaleString()}`}
+                  </span>
+                </div>
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/25">
+                  <DollarSign className="h-6 w-6 text-white" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
-        {/* Main Content */}
+        {/* Bottom: Recent Activity + Quick Actions */}
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2">
             {loading ? (
-              <div className="card-elevated p-8 flex items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-              </div>
+              <Card className="border border-border shadow-sm">
+                <CardContent className="p-8 flex items-center justify-center">
+                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                </CardContent>
+              </Card>
             ) : (
               <RecentActivity activities={activities} />
             )}
           </div>
           <div>
-            <QuickActions actions={quickActions} />
+            <Card className="border border-border shadow-sm">
+              <CardContent className="p-6">
+                <h3 className="font-display text-lg font-semibold mb-4 text-center">Quick Action</h3>
+                <div className="space-y-3">
+                  <Button
+                    className="w-full justify-start gap-3 h-12 text-sm font-semibold text-white"
+                    style={{ background: "linear-gradient(135deg, hsl(38 92% 50%), hsl(43 96% 56%))" }}
+                    onClick={() => navigate("/admin/students")}
+                  >
+                    <UserPlus className="h-5 w-5" />
+                    Add Student
+                  </Button>
+                  <Button
+                    className="w-full justify-start gap-3 h-12 text-sm font-semibold text-white bg-primary hover:bg-primary/90"
+                    onClick={() => navigate("/admin/communication")}
+                  >
+                    <MessageSquare className="h-5 w-5" />
+                    Send SMS
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start gap-3 h-12 text-sm font-semibold"
+                    onClick={() => navigate("/admin/finances")}
+                  >
+                    <Receipt className="h-5 w-5" />
+                    Record Payment
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start gap-3 h-12 text-sm font-semibold"
+                    onClick={() => navigate("/admin/classes")}
+                  >
+                    <BookOpen className="h-5 w-5" />
+                    Manage Class
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         </div>
       </div>

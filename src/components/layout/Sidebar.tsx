@@ -18,6 +18,7 @@ import {
   Building2,
   CreditCard,
   Shield,
+  HelpCircle,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -41,6 +42,7 @@ const adminLinks = [
   { href: "/admin/finances", label: "Finances", icon: DollarSign },
   { href: "/admin/communication", label: "Communication", icon: MessageSquare },
   { href: "/admin/settings", label: "Settings", icon: Settings },
+  { href: "/admin/help", label: "Help & Support", icon: HelpCircle },
 ];
 
 const teacherLinks = [
