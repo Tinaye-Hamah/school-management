@@ -454,12 +454,20 @@ export default function Auth() {
         </div>
 
         {/* Right Panel - Illustration */}
-        <div className="hidden lg:flex flex-1 items-center justify-center overflow-hidden">
+        <div className="hidden lg:block flex-1 relative min-h-[600px]">
           <img
             src={authIllustration}
             alt="Ronga - Smart School Management Platform"
-            className="w-full h-full object-cover"
+            className="absolute inset-0 w-full h-full object-cover"
           />
+          <div className="absolute bottom-6 left-6 right-6 text-center">
+            <div className="inline-flex items-center gap-2 bg-white/90 backdrop-blur-sm rounded-full px-4 py-2 shadow-md">
+              <div className="h-6 w-6 rounded-md flex items-center justify-center" style={{ background: '#1A7A7A' }}>
+                <span className="text-white text-xs font-bold">R</span>
+              </div>
+              <span className="text-sm font-semibold" style={{ color: '#1A7A7A' }}>Ronga</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>

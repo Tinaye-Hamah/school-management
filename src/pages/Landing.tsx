@@ -7,7 +7,6 @@ import {
   MessageSquare,
   DollarSign,
   BookOpen,
-  CheckCircle2,
   ArrowRight,
   School,
 } from "lucide-react";
@@ -51,11 +50,6 @@ const features = [
   },
 ];
 
-const plans = [
-  { name: "Primary School", students: "Up to 500 learners", price: "US$15" },
-  { name: "Secondary School", students: "Up to 1000 learners", price: "US$25" },
-  { name: "Combined", students: "Unlimited learners", price: "US$35" },
-];
 
 export default function Landing() {
   return (
@@ -183,81 +177,6 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Pricing Section */}
-      <section className="py-20 lg:py-28">
-        <div className="container">
-          <div className="text-center mb-16">
-            <h2
-              className="text-3xl font-bold sm:text-4xl"
-              style={{ fontFamily: 'Poppins, sans-serif', color: '#1a1a1a' }}
-            >
-              Simple, Affordable Pricing
-            </h2>
-            <p className="mt-4 text-lg text-gray-500 max-w-2xl mx-auto">
-              Choose the plan that fits your school. All plans include full access.
-            </p>
-          </div>
-
-          <div className="grid gap-6 md:grid-cols-3 max-w-5xl mx-auto">
-            {plans.map((plan, index) => (
-              <div
-                key={plan.name}
-                className={`rounded-2xl p-8 text-center border transition-all duration-300 ${
-                  index === 1
-                    ? "border-[#1A7A7A] shadow-xl scale-[1.03] bg-white"
-                    : "border-gray-100 bg-white hover:border-gray-200 hover:shadow-md"
-                }`}
-              >
-                {index === 1 && (
-                  <div
-                    className="inline-block text-xs font-semibold text-white rounded-full px-3 py-1 mb-4"
-                    style={{ background: '#C4A24C' }}
-                  >
-                    Most Popular
-                  </div>
-                )}
-                <h3
-                  className="text-xl font-semibold"
-                  style={{ fontFamily: 'Poppins, sans-serif', color: '#1a1a1a' }}
-                >
-                  {plan.name}
-                </h3>
-                <p className="text-sm text-gray-400 mt-1">{plan.students}</p>
-                <div className="my-6">
-                  <span className="text-4xl font-bold" style={{ color: '#1A7A7A' }}>
-                    {plan.price}
-                  </span>
-                  <span className="text-gray-400">/month</span>
-                </div>
-                <ul className="space-y-3 mb-8 text-left">
-                  {[
-                    "Unlimited teachers",
-                    "SMS notifications",
-                    "Financial reports",
-                    "24/7 support",
-                  ].map((feat) => (
-                    <li key={feat} className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4" style={{ color: '#1A7A7A' }} />
-                      <span className="text-sm text-gray-600">{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-                <Button
-                  className={`w-full rounded-xl ${
-                    index === 1
-                      ? "text-white"
-                      : "bg-transparent border border-[#1A7A7A] text-[#1A7A7A] hover:bg-[#1A7A7A] hover:text-white"
-                  }`}
-                  style={index === 1 ? { background: '#1A7A7A' } : {}}
-                  size="lg"
-                >
-                  Get Started
-                </Button>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
       {/* CTA Section */}
       <section className="py-20 lg:py-28">
