@@ -8,7 +8,6 @@ import {
   DollarSign,
   BookOpen,
   ArrowRight,
-  School,
 } from "lucide-react";
 
 const features = [
@@ -59,7 +58,7 @@ export default function Landing() {
         <div className="container flex items-center justify-between py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: '#1A7A7A' }}>
-              <School className="h-5 w-5 text-white" />
+              <span className="text-white text-lg font-bold">R</span>
             </div>
             <span className="text-xl font-bold" style={{ color: '#1A7A7A', fontFamily: 'Poppins, sans-serif' }}>
               Ronga
@@ -95,7 +94,6 @@ export default function Landing() {
               className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium mb-8"
               style={{ background: 'rgba(26, 122, 122, 0.08)', color: '#1A7A7A' }}
             >
-              <School className="h-4 w-4" />
               Smart School Management Made Simple
             </div>
             <h1
@@ -217,7 +215,7 @@ export default function Landing() {
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: '#1A7A7A' }}>
-                <School className="h-4 w-4 text-white" />
+                <span className="text-white text-sm font-bold">R</span>
               </div>
               <span className="font-bold" style={{ color: '#1A7A7A', fontFamily: 'Poppins, sans-serif' }}>
                 Ronga

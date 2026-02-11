@@ -203,7 +203,7 @@ export default function Auth() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: "#C4A77D" }}>
+    <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: "#e5e7eb" }}>
       <div className="w-full max-w-5xl bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col lg:flex-row">
         {/* Left Panel - Form */}
         <div className="flex-1 p-8 lg:p-12">
