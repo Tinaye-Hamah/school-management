@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Plus, Search, Users, Edit, Trash2, Loader2, Upload, FileDown } from "lucide-react";
+import { Plus, Search, Users, Edit, Trash2, Loader2, Upload, FileDown, Key, Copy, Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -69,6 +69,10 @@ export default function AdminStudents() {
   const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [accessCodeDialog, setAccessCodeDialog] = useState<{ open: boolean; student: Student | null; code: string | null; loading: boolean }>({
+    open: false, student: null, code: null, loading: false,
+  });
+  const [showCode, setShowCode] = useState(false);
 
   const [formData, setFormData] = useState({
     first_name: "",
@@ -294,6 +298,56 @@ export default function AdminStudents() {
       scholarship_percentage: 0,
     });
     setEditingStudent(null);
+  };
+
+  const generateAccessCode = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let code = "";
+    for (let i = 0; i < 8; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    return code;
+  };
+
+  const handleAccessCode = async (student: Student) => {
+    setAccessCodeDialog({ open: true, student, code: null, loading: true });
+    setShowCode(false);
+
+    // Check if access code already exists
+    const { data: existing } = await supabase
+      .from("student_access")
+      .select("access_code")
+      .eq("student_id", student.id)
+      .maybeSingle();
+
+    if (existing) {
+      setAccessCodeDialog(prev => ({ ...prev, code: existing.access_code, loading: false }));
+    } else {
+      setAccessCodeDialog(prev => ({ ...prev, code: null, loading: false }));
+    }
+  };
+
+  const handleGenerateNewCode = async () => {
+    if (!accessCodeDialog.student || !schoolId) return;
+    setAccessCodeDialog(prev => ({ ...prev, loading: true }));
+
+    const code = generateAccessCode();
+    const studentId = accessCodeDialog.student.id;
+
+    // Upsert: delete old then insert new
+    await supabase.from("student_access").delete().eq("student_id", studentId);
+    const { error } = await supabase.from("student_access").insert({
+      student_id: studentId,
+      school_id: schoolId,
+      access_code: code,
+    });
+
+    if (error) {
+      toast({ title: "Error generating access code", description: error.message, variant: "destructive" });
+      setAccessCodeDialog(prev => ({ ...prev, loading: false }));
+    } else {
+      setAccessCodeDialog(prev => ({ ...prev, code, loading: false }));
+      setShowCode(true);
+      toast({ title: "Access code generated successfully" });
+    }
   };
 
   const filteredStudents = students.filter(
@@ -577,6 +631,9 @@ export default function AdminStudents() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
+                        <Button variant="ghost" size="icon" title="Access Code" onClick={() => handleAccessCode(student)}>
+                          <Key className="h-4 w-4 text-primary" />
+                        </Button>
                         <Button variant="ghost" size="icon" onClick={() => handleEdit(student)}>
                           <Edit className="h-4 w-4" />
                         </Button>
@@ -599,6 +656,64 @@ export default function AdminStudents() {
         classes={classes}
         onSuccess={fetchData}
       />
+
+      {/* Access Code Dialog */}
+      <Dialog open={accessCodeDialog.open} onOpenChange={(open) => {
+        if (!open) setAccessCodeDialog({ open: false, student: null, code: null, loading: false });
+      }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Student Portal Access Code</DialogTitle>
+            <DialogDescription>
+              {accessCodeDialog.student && (
+                <>Access code for <strong>{accessCodeDialog.student.first_name} {accessCodeDialog.student.last_name}</strong> ({accessCodeDialog.student.student_number})</>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            {accessCodeDialog.loading ? (
+              <div className="flex justify-center py-6">
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              </div>
+            ) : accessCodeDialog.code ? (
+              <div className="space-y-3">
+                <Label>Current Access Code</Label>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 rounded-lg border bg-muted px-4 py-3 font-mono text-lg tracking-widest text-center">
+                    {showCode ? accessCodeDialog.code : "••••••••"}
+                  </div>
+                  <Button variant="ghost" size="icon" onClick={() => setShowCode(!showCode)}>
+                    {showCode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </Button>
+                  <Button variant="ghost" size="icon" onClick={() => {
+                    navigator.clipboard.writeText(accessCodeDialog.code!);
+                    toast({ title: "Access code copied to clipboard" });
+                  }}>
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Students use this code at the Student Portal login page to access their dashboard.
+                </p>
+              </div>
+            ) : (
+              <div className="text-center space-y-3 py-4">
+                <Key className="h-10 w-10 mx-auto text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">No access code has been generated for this student yet.</p>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAccessCodeDialog({ open: false, student: null, code: null, loading: false })}>
+              Close
+            </Button>
+            <Button onClick={handleGenerateNewCode} disabled={accessCodeDialog.loading}>
+              {accessCodeDialog.code ? "Regenerate Code" : "Generate Code"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
     </DashboardLayout>
   );
 }
