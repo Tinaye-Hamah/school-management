@@ -23,9 +23,18 @@ import {
 } from "lucide-react";
 
 interface SidebarProps {
-  role: "superuser" | "admin" | "teacher";
+  role: "superuser" | "admin" | "teacher" | "student";
   schoolName?: string;
 }
+
+const studentLinks = [
+  { href: "/student", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/student/results", label: "My Results", icon: BookOpen },
+  { href: "/student/finances", label: "Finances", icon: DollarSign },
+  { href: "/student/attendance", label: "Attendance", icon: ClipboardList },
+  { href: "/student/timetable", label: "Timetable", icon: Calendar },
+  { href: "/student/announcements", label: "Announcements", icon: Bell },
+];
 
 const superuserLinks = [
   { href: "/superuser", label: "Dashboard", icon: LayoutDashboard },
@@ -70,6 +79,11 @@ const roleConfig = {
     links: teacherLinks,
     title: "Teacher Portal",
     subtitle: "Manage Your Classes",
+  },
+  student: {
+    links: studentLinks,
+    title: "Ronga",
+    subtitle: "Student Portal",
   },
 };
 

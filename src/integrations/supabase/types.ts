@@ -262,6 +262,60 @@ export type Database = {
           },
         ]
       }
+      exams: {
+        Row: {
+          created_at: string
+          curriculum: string
+          end_date: string | null
+          exam_type: string
+          id: string
+          name: string
+          school_id: string
+          start_date: string | null
+          term_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          curriculum?: string
+          end_date?: string | null
+          exam_type?: string
+          id?: string
+          name: string
+          school_id: string
+          start_date?: string | null
+          term_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          curriculum?: string
+          end_date?: string | null
+          exam_type?: string
+          id?: string
+          name?: string
+          school_id?: string
+          start_date?: string | null
+          term_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exams_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exams_term_id_fkey"
+            columns: ["term_id"]
+            isOneToOne: false
+            referencedRelation: "academic_terms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fee_structures: {
         Row: {
           academic_year: string
@@ -315,6 +369,53 @@ export type Database = {
             columns: ["term_id"]
             isOneToOne: false
             referencedRelation: "academic_terms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      grading_scales: {
+        Row: {
+          created_at: string
+          curriculum: string
+          description: string | null
+          grade_label: string
+          grade_point: number | null
+          id: string
+          max_score: number
+          min_score: number
+          school_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          curriculum?: string
+          description?: string | null
+          grade_label: string
+          grade_point?: number | null
+          id?: string
+          max_score: number
+          min_score: number
+          school_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          curriculum?: string
+          description?: string | null
+          grade_label?: string
+          grade_point?: number | null
+          id?: string
+          max_score?: number
+          min_score?: number
+          school_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "grading_scales_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
             referencedColumns: ["id"]
           },
         ]
@@ -561,6 +662,7 @@ export type Database = {
         Row: {
           address: string | null
           created_at: string
+          curricula: string[] | null
           email: string | null
           id: string
           invite_code: string | null
@@ -574,6 +676,7 @@ export type Database = {
           sms_quota: number | null
           sms_used: number | null
           stamp_url: string | null
+          student_portal_enabled: boolean | null
           subscription_expires_at: string | null
           subscription_status: Database["public"]["Enums"]["subscription_status"]
           updated_at: string
@@ -581,6 +684,7 @@ export type Database = {
         Insert: {
           address?: string | null
           created_at?: string
+          curricula?: string[] | null
           email?: string | null
           id?: string
           invite_code?: string | null
@@ -594,6 +698,7 @@ export type Database = {
           sms_quota?: number | null
           sms_used?: number | null
           stamp_url?: string | null
+          student_portal_enabled?: boolean | null
           subscription_expires_at?: string | null
           subscription_status?: Database["public"]["Enums"]["subscription_status"]
           updated_at?: string
@@ -601,6 +706,7 @@ export type Database = {
         Update: {
           address?: string | null
           created_at?: string
+          curricula?: string[] | null
           email?: string | null
           id?: string
           invite_code?: string | null
@@ -614,6 +720,7 @@ export type Database = {
           sms_quota?: number | null
           sms_used?: number | null
           stamp_url?: string | null
+          student_portal_enabled?: boolean | null
           subscription_expires_at?: string | null
           subscription_status?: Database["public"]["Enums"]["subscription_status"]
           updated_at?: string
@@ -670,6 +777,54 @@ export type Database = {
             columns: ["school_id"]
             isOneToOne: false
             referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_access: {
+        Row: {
+          access_code: string
+          created_at: string
+          id: string
+          is_active: boolean | null
+          school_id: string
+          student_id: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          access_code: string
+          created_at?: string
+          id?: string
+          is_active?: boolean | null
+          school_id: string
+          student_id: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          access_code?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean | null
+          school_id?: string
+          student_id?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_access_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_access_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: true
+            referencedRelation: "students"
             referencedColumns: ["id"]
           },
         ]
@@ -750,6 +905,77 @@ export type Database = {
             columns: ["term_id"]
             isOneToOne: false
             referencedRelation: "academic_terms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_results: {
+        Row: {
+          created_at: string
+          exam_id: string
+          grade: string | null
+          id: string
+          recorded_by: string
+          school_id: string
+          score: number | null
+          student_id: string
+          subject_id: string
+          teacher_comment: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          exam_id: string
+          grade?: string | null
+          id?: string
+          recorded_by: string
+          school_id: string
+          score?: number | null
+          student_id: string
+          subject_id: string
+          teacher_comment?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          exam_id?: string
+          grade?: string | null
+          id?: string
+          recorded_by?: string
+          school_id?: string
+          score?: number | null
+          student_id?: string
+          subject_id?: string
+          teacher_comment?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_results_exam_id_fkey"
+            columns: ["exam_id"]
+            isOneToOne: false
+            referencedRelation: "exams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_results_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_results_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_results_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
             referencedColumns: ["id"]
           },
         ]
@@ -855,6 +1081,7 @@ export type Database = {
         Row: {
           code: string | null
           created_at: string
+          curriculum: string | null
           description: string | null
           grade_levels: string[] | null
           id: string
@@ -865,6 +1092,7 @@ export type Database = {
         Insert: {
           code?: string | null
           created_at?: string
+          curriculum?: string | null
           description?: string | null
           grade_levels?: string[] | null
           id?: string
@@ -875,6 +1103,7 @@ export type Database = {
         Update: {
           code?: string | null
           created_at?: string
+          curriculum?: string | null
           description?: string | null
           grade_levels?: string[] | null
           id?: string
@@ -1177,7 +1406,7 @@ export type Database = {
       is_teacher_owner: { Args: { _teacher_id: string }; Returns: boolean }
     }
     Enums: {
-      app_role: "superuser" | "admin" | "teacher"
+      app_role: "superuser" | "admin" | "teacher" | "student"
       attendance_status: "present" | "absent" | "late" | "excused"
       payment_status: "pending" | "paid" | "overdue" | "cancelled"
       school_level: "primary" | "secondary" | "combined"
@@ -1309,7 +1538,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["superuser", "admin", "teacher"],
+      app_role: ["superuser", "admin", "teacher", "student"],
       attendance_status: ["present", "absent", "late", "excused"],
       payment_status: ["pending", "paid", "overdue", "cancelled"],
       school_level: ["primary", "secondary", "combined"],

@@ -24,12 +24,20 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { Building2, Upload, Loader2, Save, Calendar, GraduationCap, Quote } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Building2, Upload, Loader2, Save, Calendar, GraduationCap, Quote, BookOpen, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { AcademicTermsManager } from "@/components/admin/AcademicTermsManager";
 import { StudentPromotionManager } from "@/components/admin/StudentPromotionManager";
+
+const CURRICULA_OPTIONS = [
+  { value: "ZIMSEC", label: "ZIMSEC", description: "Zimbabwe School Examinations Council" },
+  { value: "Cambridge", label: "Cambridge", description: "Cambridge International Examinations" },
+  { value: "HEXCO", label: "HEXCO", description: "Higher Education Examinations Council" },
+];
 
 interface SchoolInfo {
   id: string;
@@ -42,6 +50,8 @@ interface SchoolInfo {
   stamp_url: string | null;
   level: string;
   motto: string | null;
+  curricula: string[] | null;
+  student_portal_enabled: boolean | null;
 }
 
 export default function AdminSettings() {
@@ -59,6 +69,8 @@ export default function AdminSettings() {
     principal_name: "",
     level: "combined",
     motto: "",
+    curricula: ["ZIMSEC"] as string[],
+    student_portal_enabled: false,
   });
 
   const { toast } = useToast();
@@ -86,6 +98,8 @@ export default function AdminSettings() {
         principal_name: data.principal_name || "",
         level: data.level,
         motto: data.motto || "",
+        curricula: (data as any).curricula || ["ZIMSEC"],
+        student_portal_enabled: (data as any).student_portal_enabled || false,
       });
     }
     setLoading(false);
@@ -112,7 +126,9 @@ export default function AdminSettings() {
           principal_name: formData.principal_name || null,
           level: formData.level as "primary" | "secondary" | "combined",
           motto: formData.motto || null,
-        })
+          curricula: formData.curricula,
+          student_portal_enabled: formData.student_portal_enabled,
+        } as any)
         .eq("id", schoolId);
 
       if (error) throw error;
@@ -195,6 +211,14 @@ export default function AdminSettings() {
             <TabsTrigger value="promotion">
               <GraduationCap className="h-4 w-4 mr-2" />
               Student Promotion
+            </TabsTrigger>
+            <TabsTrigger value="curriculum">
+              <BookOpen className="h-4 w-4 mr-2" />
+              Curriculum
+            </TabsTrigger>
+            <TabsTrigger value="portal">
+              <Users className="h-4 w-4 mr-2" />
+              Student Portal
             </TabsTrigger>
           </TabsList>
 
@@ -388,8 +412,85 @@ export default function AdminSettings() {
             <AcademicTermsManager />
           </TabsContent>
 
-          <TabsContent value="promotion" className="mt-6">
-            <StudentPromotionManager />
+          <TabsContent value="curriculum" className="mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Curriculum Configuration</CardTitle>
+                <CardDescription>
+                  Select which curricula your school offers. This affects subject management, grading scales, and report card generation.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="grid gap-4">
+                  {CURRICULA_OPTIONS.map((curr) => (
+                    <div key={curr.value} className="flex items-start space-x-3 p-4 rounded-lg border">
+                      <Checkbox
+                        id={`curr-${curr.value}`}
+                        checked={formData.curricula.includes(curr.value)}
+                        onCheckedChange={(checked) => {
+                          if (checked) {
+                            setFormData({ ...formData, curricula: [...formData.curricula, curr.value] });
+                          } else {
+                            if (formData.curricula.length <= 1) return; // Must have at least one
+                            setFormData({ ...formData, curricula: formData.curricula.filter(c => c !== curr.value) });
+                          }
+                        }}
+                      />
+                      <div>
+                        <Label htmlFor={`curr-${curr.value}`} className="font-semibold cursor-pointer">{curr.label}</Label>
+                        <p className="text-sm text-muted-foreground">{curr.description}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <Button onClick={handleSave} disabled={saving}>
+                  {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  <Save className="h-4 w-4 mr-2" />
+                  Save Curriculum Settings
+                </Button>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="portal" className="mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Student Portal</CardTitle>
+                <CardDescription>
+                  Enable or disable the student portal. When enabled, students can log in with access codes to view their results, balances, timetable, and announcements.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="flex items-center justify-between p-4 rounded-lg border">
+                  <div>
+                    <Label className="font-semibold">Enable Student Portal</Label>
+                    <p className="text-sm text-muted-foreground">
+                      Students will be able to log in using access codes generated by the admin.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={formData.student_portal_enabled}
+                    onCheckedChange={(checked) => setFormData({ ...formData, student_portal_enabled: checked })}
+                  />
+                </div>
+                {formData.student_portal_enabled && (
+                  <div className="p-4 rounded-lg bg-muted/50">
+                    <p className="text-sm font-medium mb-2">How it works:</p>
+                    <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
+                      <li>Generate access codes for students from the Students management page</li>
+                      <li>Students use their access code at <strong>/student-login</strong> to access the portal</li>
+                      <li>Students can view: results, fee balances, attendance, timetable, and announcements</li>
+                      <li>Student access is read-only — they cannot modify any data</li>
+                    </ul>
+                  </div>
+                )}
+                <Button onClick={handleSave} disabled={saving}>
+                  {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  <Save className="h-4 w-4 mr-2" />
+                  Save Portal Settings
+                </Button>
+              </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
       </div>

@@ -39,6 +39,15 @@ import TeacherSchemes from "./pages/teacher/TeacherSchemes";
 import TeacherTimetable from "./pages/teacher/TeacherTimetable";
 import TeacherCommunication from "./pages/teacher/TeacherCommunication";
 
+// Student pages
+import StudentLogin from "./pages/StudentLogin";
+import StudentDashboard from "./pages/student/StudentDashboard";
+import StudentResults from "./pages/student/StudentResults";
+import StudentFinances from "./pages/student/StudentFinances";
+import StudentAttendance from "./pages/student/StudentAttendance";
+import StudentTimetable from "./pages/student/StudentTimetable";
+import StudentAnnouncements from "./pages/student/StudentAnnouncements";
+
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -52,6 +61,7 @@ const App = () => (
             {/* Public routes */}
             <Route path="/" element={<Landing />} />
             <Route path="/auth" element={<Auth />} />
+            <Route path="/student-login" element={<StudentLogin />} />
             <Route path="/sudo" element={<SuperuserLogin />} />
             <Route path="/pending-approval" element={<PendingApproval />} />
             <Route path="/subscription-restricted" element={<SubscriptionRestricted />} />
@@ -205,6 +215,56 @@ const App = () => (
               }
             />
             
+            {/* Student Routes */}
+            <Route
+              path="/student"
+              element={
+                <ProtectedRoute allowedRoles={["student"]}>
+                  <StudentDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/results"
+              element={
+                <ProtectedRoute allowedRoles={["student"]}>
+                  <StudentResults />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/finances"
+              element={
+                <ProtectedRoute allowedRoles={["student"]}>
+                  <StudentFinances />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/attendance"
+              element={
+                <ProtectedRoute allowedRoles={["student"]}>
+                  <StudentAttendance />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/timetable"
+              element={
+                <ProtectedRoute allowedRoles={["student"]}>
+                  <StudentTimetable />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/announcements"
+              element={
+                <ProtectedRoute allowedRoles={["student"]}>
+                  <StudentAnnouncements />
+                </ProtectedRoute>
+              }
+            />
+
             {/* Catch-all */}
             <Route path="*" element={<NotFound />} />
           </Routes>

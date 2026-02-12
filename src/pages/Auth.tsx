@@ -23,7 +23,7 @@ export default function Auth() {
   const [rememberMe, setRememberMe] = useState(false);
   
   const navigate = useNavigate();
-  const { signIn, signUp, user, loading, isSuperuser, isAdmin, isTeacher } = useAuth();
+  const { signIn, signUp, user, loading, isSuperuser, isAdmin, isTeacher, isStudent } = useAuth();
   const { toast } = useToast();
 
   // Validation states
@@ -32,7 +32,7 @@ export default function Auth() {
 
   useEffect(() => {
     const checkPendingRegistration = async () => {
-      if (user && !isSuperuser && !isAdmin && !isTeacher) {
+      if (user && !isSuperuser && !isAdmin && !isTeacher && !isStudent) {
         const { data } = await supabase
           .from("pending_users")
           .select("id, status")
@@ -48,7 +48,7 @@ export default function Auth() {
     if (!loading && user) {
       checkPendingRegistration();
     }
-  }, [user, loading, isSuperuser, isAdmin, isTeacher, navigate]);
+  }, [user, loading, isSuperuser, isAdmin, isTeacher, isStudent, navigate]);
 
   useEffect(() => {
     if (!loading && user) {
@@ -59,12 +59,14 @@ export default function Auth() {
           navigate("/admin", { replace: true });
         } else if (isTeacher) {
           navigate("/teacher", { replace: true });
+        } else if (isStudent) {
+          navigate("/student", { replace: true });
         }
       }, 100);
       
       return () => clearTimeout(redirectTimer);
     }
-  }, [user, loading, isSuperuser, isAdmin, isTeacher, navigate]);
+  }, [user, loading, isSuperuser, isAdmin, isTeacher, isStudent, navigate]);
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -449,6 +451,17 @@ export default function Auth() {
                   </button>
                 </>
               )}
+            </div>
+
+            {/* Student Portal Link */}
+            <div className="text-center pt-2">
+              <button
+                type="button"
+                onClick={() => navigate("/student-login")}
+                className="text-sm text-gray-500 hover:text-teal-600 transition-colors underline"
+              >
+                Are you a student? Access Student Portal
+              </button>
             </div>
           </form>
         </div>
