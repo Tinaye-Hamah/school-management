@@ -49,38 +49,39 @@ export default function StudentLogin() {
         return;
       }
 
-      // If no user_id linked yet, create an anonymous-style auth account
+      // If no user_id linked yet, create an auth account for this student
       if (!access.user_id) {
         const email = `student-${access.id}@ronga.local`;
         const password = accessCode.toUpperCase().trim();
 
-        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { data: { is_student: true } },
-        });
+        // Try signing in first (account may already exist from a previous attempt)
+        const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+        
+        if (signInError) {
+          // Account doesn't exist yet, create it
+          const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+            email,
+            password,
+            options: { data: { is_student: true } },
+          });
 
-        if (signUpError) {
-          // Maybe already created, try sign in
-          const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-          if (signInError) {
-            toast({ title: "Error", description: signInError.message, variant: "destructive" });
+          if (signUpError) {
+            toast({ title: "Error", description: signUpError.message, variant: "destructive" });
             setIsSubmitting(false);
             return;
           }
-        } else if (signUpData.user) {
-          // Link user to student_access
-          await supabase.from("student_access").update({ user_id: signUpData.user.id }).eq("id", access.id);
-          
-          // Create user role
-          await supabase.from("user_roles").insert({
-            user_id: signUpData.user.id,
-            role: "student" as any,
-            school_id: access.school_id,
-          });
 
-          // Sign in after signup
-          await supabase.auth.signInWithPassword({ email, password });
+          if (signUpData.user) {
+            // Link user to student_access
+            await supabase.from("student_access").update({ user_id: signUpData.user.id }).eq("id", access.id);
+            
+            // Create user role
+            await supabase.from("user_roles").insert({
+              user_id: signUpData.user.id,
+              role: "student" as any,
+              school_id: access.school_id,
+            });
+          }
         }
       } else {
         // User already linked, sign in
