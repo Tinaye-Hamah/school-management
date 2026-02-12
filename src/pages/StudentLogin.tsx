@@ -10,6 +10,34 @@ export default function StudentLogin() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
+  const ensureStudentSetup = async (
+    userId: string,
+    access: { id: string; student_id: string; school_id: string }
+  ) => {
+    // Link user_id to student_access if not already linked
+    await supabase
+      .from("student_access")
+      .update({ user_id: userId })
+      .eq("id", access.id)
+      .is("user_id", null);
+
+    // Ensure student role exists
+    const { data: existingRole } = await supabase
+      .from("user_roles")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("role", "student" as any)
+      .maybeSingle();
+
+    if (!existingRole) {
+      await supabase.from("user_roles").insert({
+        user_id: userId,
+        role: "student" as any,
+        school_id: access.school_id,
+      });
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!accessCode.trim()) return;
@@ -49,50 +77,32 @@ export default function StudentLogin() {
         return;
       }
 
-      // If no user_id linked yet, create an auth account for this student
-      if (!access.user_id) {
-        const email = `student-${access.id}@ronga.local`;
-        const password = accessCode.toUpperCase().trim();
+      const email = `student-${access.id}@ronga.local`;
+      const password = accessCode.toUpperCase().trim();
 
-        // Try signing in first (account may already exist from a previous attempt)
-        const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-        
-        if (signInError) {
-          // Account doesn't exist yet, create it
-          const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-            email,
-            password,
-            options: { data: { is_student: true } },
-          });
+      // Try signing in first (account may already exist)
+      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
 
-          if (signUpError) {
-            toast({ title: "Error", description: signUpError.message, variant: "destructive" });
-            setIsSubmitting(false);
-            return;
-          }
+      if (signInError) {
+        // Account doesn't exist yet, create it
+        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: { is_student: true } },
+        });
 
-          if (signUpData.user) {
-            // Link user to student_access
-            await supabase.from("student_access").update({ user_id: signUpData.user.id }).eq("id", access.id);
-            
-            // Create user role
-            await supabase.from("user_roles").insert({
-              user_id: signUpData.user.id,
-              role: "student" as any,
-              school_id: access.school_id,
-            });
-          }
-        }
-      } else {
-        // User already linked, sign in
-        const email = `student-${access.id}@ronga.local`;
-        const password = accessCode.toUpperCase().trim();
-        const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-        if (signInError) {
-          toast({ title: "Error", description: "Could not sign in. Contact your school admin.", variant: "destructive" });
+        if (signUpError) {
+          toast({ title: "Error", description: signUpError.message, variant: "destructive" });
           setIsSubmitting(false);
           return;
         }
+
+        if (signUpData.user) {
+          await ensureStudentSetup(signUpData.user.id, access);
+        }
+      } else if (signInData.user) {
+        // Signed in successfully — ensure role & link are set up
+        await ensureStudentSetup(signInData.user.id, access);
       }
 
       toast({ title: "Welcome!", description: "You've successfully logged in to the student portal." });
