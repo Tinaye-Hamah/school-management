@@ -3,7 +3,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { Loader2 } from "lucide-react";
 
-type AppRole = "superuser" | "admin" | "teacher";
+type AppRole = "superuser" | "admin" | "teacher" | "student";
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -11,7 +11,7 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
-  const { user, loading, currentRole, isSuperuser, isAdmin, isTeacher, isSchoolRestricted, isPendingApproval } = useAuth();
+  const { user, loading, currentRole, isSuperuser, isAdmin, isTeacher, isStudent, isSchoolRestricted, isPendingApproval } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -53,6 +53,8 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
         return isAdmin;
       case "teacher":
         return isTeacher;
+      case "student":
+        return isStudent;
       default:
         return false;
     }
@@ -66,6 +68,8 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
       return <Navigate to="/admin" replace />;
     } else if (isTeacher) {
       return <Navigate to="/teacher" replace />;
+    } else if (isStudent) {
+      return <Navigate to="/student" replace />;
     }
     return <Navigate to="/auth" replace />;
   }
