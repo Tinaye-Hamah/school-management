@@ -20,6 +20,9 @@ import {
   Shield,
   HelpCircle,
   Power,
+  PenLine,
+  Library,
+  BarChart3,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -34,6 +37,7 @@ const studentLinks = [
   { href: "/student/attendance", label: "Attendance", icon: ClipboardList },
   { href: "/student/timetable", label: "Timetable", icon: Calendar },
   { href: "/student/announcements", label: "Announcements", icon: Bell },
+  { href: "/student/library", label: "E-Library", icon: Library },
 ];
 
 const superuserLinks = [
@@ -49,7 +53,9 @@ const adminLinks = [
   { href: "/admin/teachers", label: "Teachers", icon: GraduationCap },
   { href: "/admin/classes", label: "Classes", icon: BookOpen },
   { href: "/admin/subjects", label: "Subjects", icon: FileText },
+  { href: "/admin/reports", label: "Reports & Marks", icon: BarChart3 },
   { href: "/admin/finances", label: "Finances", icon: DollarSign },
+  { href: "/admin/library", label: "E-Library", icon: Library },
   { href: "/admin/communication", label: "Communication", icon: MessageSquare },
   { href: "/admin/settings", label: "Settings", icon: Settings },
   { href: "/admin/help", label: "Help & Support", icon: HelpCircle },
@@ -58,9 +64,11 @@ const adminLinks = [
 const teacherLinks = [
   { href: "/teacher", label: "Dashboard", icon: LayoutDashboard },
   { href: "/teacher/classes", label: "My Classes", icon: BookOpen },
+  { href: "/teacher/marks", label: "Enter Marks", icon: PenLine },
   { href: "/teacher/register", label: "Attendance", icon: ClipboardList },
   { href: "/teacher/schemes", label: "Scheme Books", icon: FileText },
   { href: "/teacher/timetable", label: "My Timetable", icon: Calendar },
+  { href: "/teacher/library", label: "E-Library", icon: Library },
   { href: "/teacher/communication", label: "Messages", icon: MessageSquare },
 ];
 

@@ -30,6 +30,8 @@ import AdminSubjects from "./pages/admin/AdminSubjects";
 import AdminFinances from "./pages/admin/AdminFinances";
 import AdminCommunication from "./pages/admin/AdminCommunication";
 import AdminSettings from "./pages/admin/AdminSettings";
+import AdminReports from "./pages/admin/AdminReports";
+import AdminLibrary from "./pages/admin/AdminLibrary";
 
 // Teacher pages
 import TeacherDashboard from "./pages/teacher/TeacherDashboard";
@@ -38,6 +40,8 @@ import TeacherAttendance from "./pages/teacher/TeacherAttendance";
 import TeacherSchemes from "./pages/teacher/TeacherSchemes";
 import TeacherTimetable from "./pages/teacher/TeacherTimetable";
 import TeacherCommunication from "./pages/teacher/TeacherCommunication";
+import TeacherMarksEntry from "./pages/teacher/TeacherMarksEntry";
+import TeacherLibrary from "./pages/teacher/TeacherLibrary";
 
 // Student pages
 import StudentLogin from "./pages/StudentLogin";
@@ -47,6 +51,7 @@ import StudentFinances from "./pages/student/StudentFinances";
 import StudentAttendance from "./pages/student/StudentAttendance";
 import StudentTimetable from "./pages/student/StudentTimetable";
 import StudentAnnouncements from "./pages/student/StudentAnnouncements";
+import StudentLibrary from "./pages/student/StudentLibrary";
 
 const queryClient = new QueryClient();
 
@@ -164,6 +169,22 @@ const App = () => (
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/admin/reports"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AdminReports />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/library"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AdminLibrary />
+                </ProtectedRoute>
+              }
+            />
             
             {/* Teacher Routes */}
             <Route
@@ -214,6 +235,22 @@ const App = () => (
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/teacher/marks"
+              element={
+                <ProtectedRoute allowedRoles={["teacher"]}>
+                  <TeacherMarksEntry />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/teacher/library"
+              element={
+                <ProtectedRoute allowedRoles={["teacher"]}>
+                  <TeacherLibrary />
+                </ProtectedRoute>
+              }
+            />
             
             {/* Student Routes */}
             <Route
@@ -261,6 +298,14 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={["student"]}>
                   <StudentAnnouncements />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/library"
+              element={
+                <ProtectedRoute allowedRoles={["student"]}>
+                  <StudentLibrary />
                 </ProtectedRoute>
               }
             />
