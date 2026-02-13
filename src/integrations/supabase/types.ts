@@ -420,6 +420,71 @@ export type Database = {
           },
         ]
       }
+      library_resources: {
+        Row: {
+          category: string | null
+          created_at: string
+          description: string | null
+          external_url: string | null
+          file_size: number | null
+          file_url: string | null
+          grade_level: string | null
+          id: string
+          is_published: boolean
+          mime_type: string | null
+          resource_type: string
+          school_id: string
+          subject: string | null
+          title: string
+          updated_at: string
+          uploaded_by: string
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          external_url?: string | null
+          file_size?: number | null
+          file_url?: string | null
+          grade_level?: string | null
+          id?: string
+          is_published?: boolean
+          mime_type?: string | null
+          resource_type?: string
+          school_id: string
+          subject?: string | null
+          title: string
+          updated_at?: string
+          uploaded_by: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          external_url?: string | null
+          file_size?: number | null
+          file_url?: string | null
+          grade_level?: string | null
+          id?: string
+          is_published?: boolean
+          mime_type?: string | null
+          resource_type?: string
+          school_id?: string
+          subject?: string | null
+          title?: string
+          updated_at?: string
+          uploaded_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "library_resources_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payments: {
         Row: {
           amount: number
@@ -585,6 +650,70 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      report_publishing: {
+        Row: {
+          class_id: string
+          created_at: string
+          exam_id: string
+          id: string
+          is_published: boolean
+          published_at: string | null
+          published_by: string | null
+          school_id: string
+          students_with_marks: number | null
+          total_students: number | null
+          updated_at: string
+        }
+        Insert: {
+          class_id: string
+          created_at?: string
+          exam_id: string
+          id?: string
+          is_published?: boolean
+          published_at?: string | null
+          published_by?: string | null
+          school_id: string
+          students_with_marks?: number | null
+          total_students?: number | null
+          updated_at?: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          exam_id?: string
+          id?: string
+          is_published?: boolean
+          published_at?: string | null
+          published_by?: string | null
+          school_id?: string
+          students_with_marks?: number | null
+          total_students?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "report_publishing_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "report_publishing_exam_id_fkey"
+            columns: ["exam_id"]
+            isOneToOne: false
+            referencedRelation: "exams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "report_publishing_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       scheme_books: {
         Row: {
