@@ -23,10 +23,15 @@ import {
   PenLine,
   Library,
   BarChart3,
+  Wallet,
+  Truck,
+  Users2,
+  Banknote,
+  LineChart,
 } from "lucide-react";
 
 interface SidebarProps {
-  role: "superuser" | "admin" | "teacher" | "student";
+  role: "superuser" | "admin" | "teacher" | "student" | "bursar";
   schoolName?: string;
 }
 
@@ -54,11 +59,15 @@ const adminLinks = [
   { href: "/admin/classes", label: "Classes", icon: BookOpen },
   { href: "/admin/subjects", label: "Subjects", icon: FileText },
   { href: "/admin/reports", label: "Reports & Marks", icon: BarChart3 },
-  { href: "/admin/finances", label: "Finances", icon: DollarSign },
+  { href: "/admin/finances", label: "Fee Collection", icon: DollarSign },
+  { href: "/admin/expenses", label: "Expenses", icon: Wallet },
+  { href: "/admin/suppliers", label: "Suppliers", icon: Truck },
+  { href: "/admin/payroll", label: "Payroll", icon: Users2 },
+  { href: "/admin/income", label: "Other Income", icon: Banknote },
+  { href: "/admin/financial-reports", label: "Financial Reports", icon: LineChart },
   { href: "/admin/library", label: "E-Library", icon: Library },
   { href: "/admin/communication", label: "Communication", icon: MessageSquare },
   { href: "/admin/settings", label: "Settings", icon: Settings },
-  { href: "/admin/help", label: "Help & Support", icon: HelpCircle },
 ];
 
 const teacherLinks = [
@@ -72,7 +81,16 @@ const teacherLinks = [
   { href: "/teacher/communication", label: "Messages", icon: MessageSquare },
 ];
 
-const roleConfig = {
+const bursarLinks = [
+  { href: "/admin/finances", label: "Fee Collection", icon: DollarSign },
+  { href: "/admin/expenses", label: "Expenses", icon: Wallet },
+  { href: "/admin/suppliers", label: "Suppliers", icon: Truck },
+  { href: "/admin/payroll", label: "Payroll", icon: Users2 },
+  { href: "/admin/income", label: "Other Income", icon: Banknote },
+  { href: "/admin/financial-reports", label: "Financial Reports", icon: LineChart },
+];
+
+const roleConfig: Record<string, { links: typeof adminLinks; title: string; subtitle: string }> = {
   superuser: {
     links: superuserLinks,
     title: "EduManage Pro",
@@ -82,6 +100,11 @@ const roleConfig = {
     links: adminLinks,
     title: "Ronga",
     subtitle: "Smart School Management Made Simple",
+  },
+  bursar: {
+    links: bursarLinks,
+    title: "Ronga",
+    subtitle: "Finance Portal",
   },
   teacher: {
     links: teacherLinks,

@@ -21,7 +21,7 @@ interface PendingUser {
   user_id: string;
   full_name: string;
   email: string;
-  requested_role: "admin" | "teacher" | "superuser" | "student";
+  requested_role: "admin" | "teacher" | "superuser" | "student" | "bursar";
   school_id: string | null;
   status: string;
   created_at: string;
