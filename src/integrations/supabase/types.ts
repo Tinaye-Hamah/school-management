@@ -1535,7 +1535,7 @@ export type Database = {
       is_teacher_owner: { Args: { _teacher_id: string }; Returns: boolean }
     }
     Enums: {
-      app_role: "superuser" | "admin" | "teacher" | "student"
+      app_role: "superuser" | "admin" | "teacher" | "student" | "bursar"
       attendance_status: "present" | "absent" | "late" | "excused"
       payment_status: "pending" | "paid" | "overdue" | "cancelled"
       school_level: "primary" | "secondary" | "combined"
@@ -1667,7 +1667,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["superuser", "admin", "teacher", "student"],
+      app_role: ["superuser", "admin", "teacher", "student", "bursar"],
       attendance_status: ["present", "absent", "late", "excused"],
       payment_status: ["pending", "paid", "overdue", "cancelled"],
       school_level: ["primary", "secondary", "combined"],
