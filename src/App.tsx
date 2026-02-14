@@ -32,6 +32,11 @@ import AdminCommunication from "./pages/admin/AdminCommunication";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminReports from "./pages/admin/AdminReports";
 import AdminLibrary from "./pages/admin/AdminLibrary";
+import AdminExpenses from "./pages/admin/AdminExpenses";
+import AdminSuppliers from "./pages/admin/AdminSuppliers";
+import AdminPayroll from "./pages/admin/AdminPayroll";
+import AdminIncomeRecords from "./pages/admin/AdminIncomeRecords";
+import AdminFinancialReports from "./pages/admin/AdminFinancialReports";
 
 // Teacher pages
 import TeacherDashboard from "./pages/teacher/TeacherDashboard";
@@ -182,6 +187,46 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={["admin"]}>
                   <AdminLibrary />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/expenses"
+              element={
+                <ProtectedRoute allowedRoles={["admin", "bursar"]}>
+                  <AdminExpenses />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/suppliers"
+              element={
+                <ProtectedRoute allowedRoles={["admin", "bursar"]}>
+                  <AdminSuppliers />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/payroll"
+              element={
+                <ProtectedRoute allowedRoles={["admin", "bursar"]}>
+                  <AdminPayroll />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/income"
+              element={
+                <ProtectedRoute allowedRoles={["admin", "bursar"]}>
+                  <AdminIncomeRecords />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/financial-reports"
+              element={
+                <ProtectedRoute allowedRoles={["admin", "bursar"]}>
+                  <AdminFinancialReports />
                 </ProtectedRoute>
               }
             />
