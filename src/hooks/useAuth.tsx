@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 
-type AppRole = "superuser" | "admin" | "teacher" | "student";
+type AppRole = "superuser" | "admin" | "teacher" | "student" | "bursar";
 type SubscriptionStatus = "active" | "expired" | "suspended" | "trial";
 
 interface UserRole {
@@ -28,6 +28,7 @@ interface AuthContextType {
   isAdmin: boolean;
   isTeacher: boolean;
   isStudent: boolean;
+  isBursar: boolean;
   isSchoolRestricted: boolean;
   isPendingApproval: boolean;
 }
@@ -224,6 +225,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isAdmin = roles.some(r => r.role === "admin");
   const isTeacher = roles.some(r => r.role === "teacher");
   const isStudent = roles.some(r => r.role === "student");
+  const isBursar = roles.some(r => r.role === "bursar");
   const isSchoolRestricted = !isSuperuser && schoolSubscriptionStatus !== null && 
     (schoolSubscriptionStatus === "expired" || schoolSubscriptionStatus === "suspended");
 
@@ -269,6 +271,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isTeacher,
         isSchoolRestricted,
         isPendingApproval,
+        isBursar,
       }}
     >
       {children}

@@ -3,7 +3,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { Loader2 } from "lucide-react";
 
-type AppRole = "superuser" | "admin" | "teacher" | "student";
+type AppRole = "superuser" | "admin" | "teacher" | "student" | "bursar";
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -11,7 +11,7 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
-  const { user, loading, currentRole, isSuperuser, isAdmin, isTeacher, isStudent, isSchoolRestricted, isPendingApproval } = useAuth();
+  const { user, loading, currentRole, isSuperuser, isAdmin, isTeacher, isStudent, isBursar, isSchoolRestricted, isPendingApproval } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -55,17 +55,20 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
         return isTeacher;
       case "student":
         return isStudent;
+      case "bursar":
+        return isBursar;
       default:
         return false;
     }
   });
 
   if (!hasAllowedRole) {
-    // Redirect to appropriate dashboard based on role
     if (isSuperuser) {
       return <Navigate to="/superuser" replace />;
     } else if (isAdmin) {
       return <Navigate to="/admin" replace />;
+    } else if (isBursar) {
+      return <Navigate to="/admin/finances" replace />;
     } else if (isTeacher) {
       return <Navigate to="/teacher" replace />;
     } else if (isStudent) {
