@@ -48,6 +48,9 @@ import TeacherCommunication from "./pages/teacher/TeacherCommunication";
 import TeacherMarksEntry from "./pages/teacher/TeacherMarksEntry";
 import TeacherLibrary from "./pages/teacher/TeacherLibrary";
 
+// Bursar pages
+import BursarDashboard from "./pages/bursar/BursarDashboard";
+
 // Student pages
 import StudentLogin from "./pages/StudentLogin";
 import StudentDashboard from "./pages/student/StudentDashboard";
@@ -145,7 +148,7 @@ const App = () => (
             <Route
               path="/admin/finances"
               element={
-                <ProtectedRoute allowedRoles={["admin"]}>
+                <ProtectedRoute allowedRoles={["admin", "bursar"]}>
                   <AdminFinances />
                 </ProtectedRoute>
               }
@@ -231,6 +234,16 @@ const App = () => (
               }
             />
             
+            {/* Bursar Routes */}
+            <Route
+              path="/bursar"
+              element={
+                <ProtectedRoute allowedRoles={["bursar"]}>
+                  <BursarDashboard />
+                </ProtectedRoute>
+              }
+            />
+
             {/* Teacher Routes */}
             <Route
               path="/teacher"

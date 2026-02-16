@@ -35,6 +35,8 @@ interface SidebarProps {
   schoolName?: string;
 }
 
+const bursarDashboardLink = { href: "/bursar", label: "Dashboard", icon: LayoutDashboard };
+
 const studentLinks = [
   { href: "/student", label: "Dashboard", icon: LayoutDashboard },
   { href: "/student/results", label: "My Results", icon: BookOpen },
@@ -82,6 +84,7 @@ const teacherLinks = [
 ];
 
 const bursarLinks = [
+  { href: "/bursar", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/finances", label: "Fee Collection", icon: DollarSign },
   { href: "/admin/expenses", label: "Expenses", icon: Wallet },
   { href: "/admin/suppliers", label: "Suppliers", icon: Truck },

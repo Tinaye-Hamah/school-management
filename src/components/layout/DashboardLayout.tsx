@@ -17,7 +17,7 @@ import { format } from "date-fns";
 
 interface DashboardLayoutProps {
   children: ReactNode;
-  role: "superuser" | "admin" | "teacher" | "student";
+  role: "superuser" | "admin" | "teacher" | "student" | "bursar";
   schoolName?: string;
   userName?: string;
 }
