@@ -68,7 +68,7 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
     } else if (isAdmin) {
       return <Navigate to="/admin" replace />;
     } else if (isBursar) {
-      return <Navigate to="/admin/finances" replace />;
+      return <Navigate to="/bursar" replace />;
     } else if (isTeacher) {
       return <Navigate to="/teacher" replace />;
     } else if (isStudent) {

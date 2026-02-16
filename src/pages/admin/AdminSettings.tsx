@@ -26,12 +26,13 @@ import {
 } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Building2, Upload, Loader2, Save, Calendar, GraduationCap, Quote, BookOpen, Users } from "lucide-react";
+import { Building2, Upload, Loader2, Save, Calendar, GraduationCap, Quote, BookOpen, Users, Shield } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { AcademicTermsManager } from "@/components/admin/AcademicTermsManager";
 import { StudentPromotionManager } from "@/components/admin/StudentPromotionManager";
+import { BursarManagement } from "@/components/admin/BursarManagement";
 
 const CURRICULA_OPTIONS = [
   { value: "ZIMSEC", label: "ZIMSEC", description: "Zimbabwe School Examinations Council" },
@@ -219,6 +220,10 @@ export default function AdminSettings() {
             <TabsTrigger value="portal">
               <Users className="h-4 w-4 mr-2" />
               Student Portal
+            </TabsTrigger>
+            <TabsTrigger value="bursar">
+              <Shield className="h-4 w-4 mr-2" />
+              Bursar
             </TabsTrigger>
           </TabsList>
 
@@ -491,6 +496,10 @@ export default function AdminSettings() {
                 </Button>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="bursar" className="mt-6">
+            <BursarManagement />
           </TabsContent>
         </Tabs>
       </div>
