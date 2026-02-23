@@ -35,12 +35,10 @@ export async function generateBeamScholarshipPayment(
   userId: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    // Skip if student is neither BEAM nor scholarship
     if (!student.is_beam && !student.is_scholarship) {
       return { success: true };
     }
 
-    // Fetch the fee structures for this school
     const { data: feeStructures, error: feeError } = await supabase
       .from("fee_structures")
       .select("id, name, amount")
@@ -52,34 +50,28 @@ export async function generateBeamScholarshipPayment(
       return { success: false, error: feeError.message };
     }
 
-    // If no fee structures exist, skip
     if (!feeStructures || feeStructures.length === 0) {
       console.log("No fee structures found for school, skipping auto-payment generation");
       return { success: true };
     }
 
-    // Get the primary fee (usually tuition - the highest amount)
     const primaryFee = feeStructures[0] as FeeStructure;
     
-    // Calculate payment amount based on BEAM or scholarship
     let paymentAmount: number;
     let paymentMethod: string;
     let notes: string;
 
     if (student.is_beam) {
-      // BEAM covers 100% of tuition
       paymentAmount = primaryFee.amount;
       paymentMethod = "beam";
       notes = `BEAM payment for ${student.first_name} ${student.last_name} - 100% coverage`;
     } else {
-      // Scholarship covers a percentage
       const percentage = student.scholarship_percentage || 0;
       paymentAmount = (primaryFee.amount * percentage) / 100;
       paymentMethod = "scholarship";
       notes = `Scholarship payment for ${student.first_name} ${student.last_name} - ${percentage}% coverage`;
     }
 
-    // Check if a BEAM/scholarship payment already exists for this student and fee structure
     const { data: existingPayments, error: existingError } = await supabase
       .from("payments")
       .select("id")
@@ -92,17 +84,14 @@ export async function generateBeamScholarshipPayment(
       return { success: false, error: existingError.message };
     }
 
-    // If payment already exists, don't create a duplicate
     if (existingPayments && existingPayments.length > 0) {
       console.log("BEAM/Scholarship payment already exists for this student and fee structure");
       return { success: true };
     }
 
-    // Generate receipt number with appropriate prefix
     const receiptPrefix = student.is_beam ? "BEAM" : "SCH";
     const receiptNumber = generateReceiptNumber(receiptPrefix);
 
-    // Create the payment record
     const { error: insertError } = await supabase.from("payments").insert({
       school_id: student.school_id,
       student_id: student.id,
@@ -130,7 +119,8 @@ export async function generateBeamScholarshipPayment(
 }
 
 /**
- * Formats payment method for display (used in receipts and UI)
+ * Formats payment method for display (used in receipts and UI).
+ * Covers all Zimbabwean payment channels.
  */
 export function formatPaymentMethod(method: string): string {
   const methodMap: Record<string, string> = {
@@ -138,11 +128,18 @@ export function formatPaymentMethod(method: string): string {
     scholarship: "Scholarship Payment",
     cash: "Cash",
     bank_transfer: "Bank Transfer",
+    bank_deposit: "Bank Deposit",
     ecocash: "EcoCash",
     onemoney: "OneMoney",
     innbucks: "InnBucks",
+    telecash: "TeleCash",
     zipit: "ZIPIT",
+    mukuru: "Mukuru",
+    pos: "POS",
+    cheque: "Cheque",
+    zig_cash: "ZiG Cash",
+    mobile_money: "Mobile Money",
   };
   
-  return methodMap[method] || method.replace("_", " ").toUpperCase();
+  return methodMap[method] || method.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
 }
